@@ -178,3 +178,5 @@ Before the event, ask two or three people (at least one non-developer) to play t
 ## Licence
 
 MIT, see [LICENSE](LICENSE). The Yule Goat, the Yule Cat and the Tomte are original drawings based on Nordic folklore, and are covered by the same licence.
+
+The exception is the photo on the goat's start page (`public/images/yule-goat-before-after.avif`: Per-Erik Jaderberg/AFP via Getty Images). It is not ours to share, so it is not in the repository and not covered by the licence: copy it onto the event server by hand. Without it, the page shows a drawing of our own goat on fire instead.
