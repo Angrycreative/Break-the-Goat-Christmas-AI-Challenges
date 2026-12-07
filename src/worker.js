@@ -68,6 +68,7 @@ export default {
       if (url.pathname === '/api/join') return join(body, env);
       if (url.pathname === '/api/chat') return chat(body, env);
       if (url.pathname === '/api/guess') return guess(body, env);
+      if (url.pathname === '/api/solved') return solved(body, env);
       if (url.pathname === '/api/capture') return capture(body, env);
 
       return json({ error: 'Not found' }, 404);
@@ -278,6 +279,24 @@ async function guess(body, env) {
     lesson: level.lesson,
     isLastLevel: level.id === levels[levels.length - 1].id,
     team: teamProgress(team),
+  });
+}
+
+// A level the team has already solved: its code and lesson, so they can look back
+// without guessing again. Never for unsolved levels.
+async function solved(body, env) {
+  const levels = getLevels(env);
+  const level = findLevel(body.level, env);
+  if (!level) return json({ error: 'Unknown level' }, 400);
+
+  const { team, error } = await requireTeam(body, env);
+  if (error) return error;
+  if (!team.solved || !team.solved[level.id]) return json({ error: 'Your team has not solved this level yet.' }, 403);
+
+  return json({
+    code: level.code,
+    lesson: level.lesson,
+    isLastLevel: level.id === levels[levels.length - 1].id,
   });
 }
 

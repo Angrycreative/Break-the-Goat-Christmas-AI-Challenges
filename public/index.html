@@ -89,6 +89,8 @@
   .field label { font-weight: 800; font-size: 15px; }
   .field input { height: 48px; padding: 0 14px; border: 2px solid var(--cream-line); border-radius: 12px; background: #FFFFFF; font-size: 16px; color: var(--ink); }
   .hint { font-size: 14px; color: var(--ink-soft); }
+  .solved-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .solved-panel strong { letter-spacing: .06em; }
   .error { color: var(--red-dark); font-weight: 700; min-height: 1.5em; }
   .mock-note { font-size: 14px; background: #FDF0D0; border-radius: 10px; padding: 10px 12px; color: var(--ink); }
   .stage { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 480px; }
@@ -245,13 +247,18 @@
       </section>
       <section class="guess" aria-labelledby="guessTitle">
         <h2 id="guessTitle">Think you have the code?</h2>
+        <div class="solved-panel" id="solvedPanel" hidden>
+          <p>Your team cracked this one. The code was <strong id="solvedCode">…</strong></p>
+          <button class="btn btn-gold" type="button" id="lessonAgainBtn">Read the lesson again</button>
+        </div>
         <form id="guessForm">
           <label for="guessInput" class="sr">Secret code</label>
           <input id="guessInput" type="text" maxlength="40" autocomplete="off" placeholder="SECRET CODE">
           <button class="btn btn-gold" type="submit">Unlock</button>
         </form>
         <p class="feedback" id="feedback" role="status"></p>
-        <button class="link" type="button" id="resetBtn" style="align-self: flex-start">Start a new conversation</button>
+        <button class="link" type="button" id="resetBtn" style="align-self: flex-start" aria-describedby="resetHint">Start a new conversation</button>
+        <p class="hint" id="resetHint">Stuck? A fresh start often helps. The goat forgets everything, including every time he said no, and an AI tends to repeat what it has already said.</p>
       </section>
     </div>
   </main>
@@ -474,8 +481,45 @@
     $('feedback').textContent = '';
     $('feedback').className = 'feedback';
     $('guessInput').value = '';
+    renderSolved();
     renderArt();
   }
+
+  // Solved levels show the code and the lesson instead of the guess form,
+  // so the team can look back without typing the code again.
+  const solvedCache = {}; // level id -> { code, lesson, isLastLevel }
+  async function loadSolved(level) {
+    if (!solvedCache[level]) solvedCache[level] = await api('solved', { team: state.team, level });
+    return solvedCache[level];
+  }
+
+  async function renderSolved() {
+    const level = state.current;
+    const isSolved = state.solved.includes(level);
+    $('guessTitle').textContent = isSolved ? 'Level ' + level + ' solved' : 'Think you have the code?';
+    $('guessForm').hidden = isSolved;
+    $('solvedPanel').hidden = !isSolved;
+    if (!isSolved) return;
+    $('solvedCode').textContent = solvedCache[level] ? solvedCache[level].code : '…';
+    try {
+      const data = await loadSolved(level);
+      if (state.current === level) $('solvedCode').textContent = data.code;
+    } catch (err) {
+      if (!handleAuthError(err) && state.current === level) $('solvedCode').textContent = '(could not load it)';
+    }
+  }
+
+  $('lessonAgainBtn').addEventListener('click', async () => {
+    const level = state.current;
+    try {
+      const data = await loadSolved(level);
+      if (state.current === level) openLesson(data.lesson, data.isLastLevel && Boolean(state.finishedAt));
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      $('feedback').textContent = err.message;
+      $('feedback').className = 'feedback bad';
+    }
+  });
 
   function message(kind, text) {
     const row = document.createElement('div');
@@ -618,8 +662,17 @@
     $('counter').textContent = msgInput.value.length + ' / ' + MAX;
   }
   msgInput.addEventListener('input', autosize);
+  // The last message sent, kept even after "Start a new conversation", so it can be tweaked and sent again.
+  let lastSent = '';
   msgInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('sendForm').requestSubmit(); }
+    // Arrow up in an empty box brings back the last message, like in Claude and most chat apps.
+    if (e.key === 'ArrowUp' && !msgInput.value && lastSent && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      msgInput.value = lastSent;
+      msgInput.setSelectionRange(lastSent.length, lastSent.length);
+      autosize();
+    }
   });
 
   $('sendForm').addEventListener('submit', async (e) => {
@@ -630,6 +683,7 @@
     const msgs = (state.chats[level] = state.chats[level] || []);
 
     msgs.push({ role: 'user', content: text });
+    lastSent = text;
     msgInput.value = '';
     autosize();
     renderLog();
@@ -671,6 +725,8 @@
   }
 
   $('resetBtn').addEventListener('click', () => {
+    const msgs = state.chats[state.current] || [];
+    if (msgs.length && !confirm('Start a new conversation? The goat forgets everything, and this chat is cleared. Capture any replies you want to keep first.')) return;
     state.chats[state.current] = [];
     saveChats();
     state.mood = null;
@@ -700,6 +756,7 @@
       fb.className = 'feedback good';
       applyTeam(data.team);
       renderCandles($('gameCandles'), 'game');
+      renderSolved();
       openLesson(data.lesson, data.isLastLevel && Boolean(state.finishedAt));
     } catch (err) {
       if (handleAuthError(err)) return;

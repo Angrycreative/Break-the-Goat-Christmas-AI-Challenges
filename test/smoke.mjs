@@ -88,6 +88,18 @@ await test('a correct guess is saved on the server and unlocks the next level', 
   assert.equal((await say(2, 'hello')).status, 200);
 });
 
+await test('solved levels show their code and lesson again; unsolved levels never do', async () => {
+  const done = await call('solved', { team, level: 1 });
+  assert.equal(done.status, 200);
+  assert.equal(done.data.code, 'TINSEL');
+  assert.ok(done.data.lesson.title);
+  const notYet = await call('solved', { team, level: 2 });
+  assert.equal(notYet.status, 403);
+  assert.ok(!JSON.stringify(notYet.data).includes('GINGERBREAD'));
+  assert.equal((await call('solved', { team: 'Nobody', level: 1 })).status, 404);
+  assert.equal((await call('solved', { team, level: 1 }, { 'x-access-code': 'nope' })).status, 401);
+});
+
 await test('signed history is accepted, forged history is refused', async () => {
   const first = (await say(2, 'hello')).data;
   const ok = await call('chat', { team, level: 2, messages: [
