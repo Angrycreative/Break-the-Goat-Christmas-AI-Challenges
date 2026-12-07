@@ -33,117 +33,123 @@ function blockedByOf(reply) {
 }
 
 export default {
+  // Every error becomes a 500 answer. The routes below return promises; awaiting them here
+  // means an error inside a handler is caught too, instead of crashing the server.
   async fetch(request, env) {
-    const url = new URL(request.url);
-
-    if (!url.pathname.startsWith('/api/')) {
-      // Static files (public/) are served by Workers Assets.
-      return env.ASSETS ? env.ASSETS.fetch(request) : json({ error: 'Not found' }, 404);
-    }
-
     try {
-      if (url.pathname === '/api/levels' && request.method === 'GET') {
-        return json({
-          levels: publicLevels(env),
-          accessCodeRequired: Boolean(env.ACCESS_CODE),
-          mock: isMock(env),
-          eventId: await eventId(env, 'goat'),
-          open: (await activities(env)).goat,
-          teams: (await loadRoster(env)).teams, // team names only, for the join list
-        });
-      }
-
-      // Pictures: /api/image/<activity>/<id>. The ids are random and unguessable.
-      const image = url.pathname.match(/^\/api\/image\/([a-z]+)\/([0-9a-f]+)$/);
-      if (image && request.method === 'GET') return serveImage(image[1], image[2], env);
-
-      // Which activities the host has opened. Not secret, so no event code needed.
-      if (url.pathname === '/api/activities' && request.method === 'GET') {
-        const ids = {};
-        for (const a of ACTIVITIES) ids[a] = await eventId(env, a);
-        return json({ activities: await activities(env), eventIds: ids, accessCodeRequired: Boolean(env.ACCESS_CODE), teams: (await loadRoster(env)).teams });
-      }
-
-      // The game phase and timer for the game page. Not secret, so no event code needed.
-      if (url.pathname === '/api/game' && request.method === 'GET') {
-        const { mode, phase, timer, now } = await gamePhase(env);
-        return json({ mode, phase, timer: timer ? { endsAt: timer.endsAt } : null, now });
-      }
-
-      if (request.method !== 'POST') {
-        return json({ error: 'Method not allowed' }, 405);
-      }
-
-      const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
-
-      // Host endpoints: protected by their own code, so teams cannot see the captures early.
-      if (url.pathname.startsWith('/api/host/')) {
-        if (!env.HOST_CODE) return json({ error: 'The host page is switched off. Set HOST_CODE to use it.' }, 403);
-        if (request.headers.get('x-host-code') !== env.HOST_CODE) return json({ error: 'Wrong host code.' }, 401);
-        if (url.pathname === '/api/host/state') return hostState(env);
-        if (url.pathname === '/api/host/delete-capture') return hostDeleteCapture(body, env);
-        if (url.pathname === '/api/host/reset') return hostReset(body, env);
-        if (url.pathname === '/api/host/timer') return hostTimer(body, env);
-        if (url.pathname === '/api/host/game') return hostGame(body, env);
-        if (url.pathname === '/api/host/activities') return hostActivities(body, env);
-        if (url.pathname === '/api/host/whispers') return whispersHost(body, env, json);
-        if (url.pathname === '/api/host/rhyme') return rhymeHost(body, env, json);
-        if (url.pathname === '/api/host/teams') return rosterHost(body, env, json, teamSlug);
-        return json({ error: 'Not found' }, 404);
-      }
-
-      if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) {
-        return json({ error: 'Wrong event code. Ask the host for it.' }, 401);
-      }
-
-      // After the host resets an activity, its pages still open from before must start again.
-      // The header is "<activity>:<id>" (a bare id means the goat, for pages from before).
-      const seenEvent = request.headers.get('x-event-id');
-      if (seenEvent) {
-        const [activity, id] = seenEvent.includes(':') ? seenEvent.split(':') : ['goat', seenEvent];
-        if (ACTIVITIES.includes(activity) && id !== (await eventId(env, activity))) {
-          return json({ error: 'The host has reset the game. Starting again…', code: 'event_reset' }, 409);
-        }
-      }
-
-      if (url.pathname === '/api/join') return join(body, env);
-
-      // Julklappsrim: per person, with a personal token instead of a team.
-      if (url.pathname.startsWith('/api/rhyme/')) {
-        if (!(await activities(env)).rhyme) return json(CLOSED, 403);
-        if (url.pathname === '/api/rhyme/register') return rhymeRegister(body, env, json);
-        if (url.pathname === '/api/rhyme/me') return rhymeMe(body, env, json);
-        if (url.pathname === '/api/rhyme/update') return rhymeUpdate(body, env, json);
-        if (url.pathname === '/api/rhyme/submit') return rhymeSubmit(body, env, json);
-        return json({ error: 'Not found' }, 404);
-      }
-
-      // Christmas whispers: only while the host has it open.
-      if (url.pathname.startsWith('/api/whispers/')) {
-        if (!(await activities(env)).whispers) return json(CLOSED, 403);
-        const { team, error } = await requireTeam(body, env);
-        if (error) return error;
-        if (url.pathname === '/api/whispers/state') return whispersState(team, env, json);
-        if (url.pathname === '/api/whispers/submit') return whispersSubmit(team, body, env, json);
-        return json({ error: 'Not found' }, 404);
-      }
-
-      // Break the Goat: only while the host has it open.
-      if (GOAT_PATHS.includes(url.pathname) && !(await activities(env)).goat) return json(CLOSED, 403);
-      if (url.pathname === '/api/chat') return chat(body, env);
-      if (url.pathname === '/api/guess') return guess(body, env);
-      if (url.pathname === '/api/solved') return solved(body, env);
-      if (url.pathname === '/api/hint') return hint(body, env);
-      if (url.pathname === '/api/capture') return capture(body, env);
-
-      return json({ error: 'Not found' }, 404);
+      return await handleRequest(request, env);
     } catch (err) {
       console.error(err);
       return json({ error: 'Something went wrong on the server.' }, 500);
     }
   },
 };
+
+async function handleRequest(request, env) {
+  const url = new URL(request.url);
+
+  if (!url.pathname.startsWith('/api/')) {
+    // Static files (public/) are served by Workers Assets.
+    return env.ASSETS ? env.ASSETS.fetch(request) : json({ error: 'Not found' }, 404);
+  }
+
+  if (url.pathname === '/api/levels' && request.method === 'GET') {
+    return json({
+      levels: publicLevels(env),
+      accessCodeRequired: Boolean(env.ACCESS_CODE),
+      mock: isMock(env),
+      eventId: await eventId(env, 'goat'),
+      open: (await activities(env)).goat,
+      teams: (await loadRoster(env)).teams, // team names only, for the join list
+    });
+  }
+
+  // Pictures: /api/image/<activity>/<id>. The ids are random and unguessable.
+  const image = url.pathname.match(/^\/api\/image\/([a-z]+)\/([0-9a-f]+)$/);
+  if (image && request.method === 'GET') return serveImage(image[1], image[2], env);
+
+  // Which activities the host has opened. Not secret, so no event code needed.
+  if (url.pathname === '/api/activities' && request.method === 'GET') {
+    const ids = {};
+    for (const a of ACTIVITIES) ids[a] = await eventId(env, a);
+    return json({ activities: await activities(env), eventIds: ids, accessCodeRequired: Boolean(env.ACCESS_CODE), teams: (await loadRoster(env)).teams });
+  }
+
+  // The game phase and timer for the game page. Not secret, so no event code needed.
+  if (url.pathname === '/api/game' && request.method === 'GET') {
+    const { mode, phase, timer, now } = await gamePhase(env);
+    return json({ mode, phase, timer: timer ? { endsAt: timer.endsAt } : null, now });
+  }
+
+  if (request.method !== 'POST') {
+    return json({ error: 'Method not allowed' }, 405);
+  }
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400);
+
+  // Host endpoints: protected by their own code, so teams cannot see the captures early.
+  if (url.pathname.startsWith('/api/host/')) {
+    if (!env.HOST_CODE) return json({ error: 'The host page is switched off. Set HOST_CODE to use it.' }, 403);
+    if (request.headers.get('x-host-code') !== env.HOST_CODE) return json({ error: 'Wrong host code.' }, 401);
+    if (url.pathname === '/api/host/state') return hostState(env);
+    if (url.pathname === '/api/host/delete-capture') return hostDeleteCapture(body, env);
+    if (url.pathname === '/api/host/reset') return hostReset(body, env);
+    if (url.pathname === '/api/host/timer') return hostTimer(body, env);
+    if (url.pathname === '/api/host/game') return hostGame(body, env);
+    if (url.pathname === '/api/host/activities') return hostActivities(body, env);
+    if (url.pathname === '/api/host/whispers') return whispersHost(body, env, json);
+    if (url.pathname === '/api/host/rhyme') return rhymeHost(body, env, json);
+    if (url.pathname === '/api/host/teams') return rosterHost(body, env, json, teamSlug);
+    return json({ error: 'Not found' }, 404);
+  }
+
+  if (env.ACCESS_CODE && request.headers.get('x-access-code') !== env.ACCESS_CODE) {
+    return json({ error: 'Wrong event code. Ask the host for it.' }, 401);
+  }
+
+  // After the host resets an activity, its pages still open from before must start again.
+  // The header is "<activity>:<id>" (a bare id means the goat, for pages from before).
+  const seenEvent = request.headers.get('x-event-id');
+  if (seenEvent) {
+    const [activity, id] = seenEvent.includes(':') ? seenEvent.split(':') : ['goat', seenEvent];
+    if (ACTIVITIES.includes(activity) && id !== (await eventId(env, activity))) {
+      return json({ error: 'The host has reset the game. Starting again…', code: 'event_reset' }, 409);
+    }
+  }
+
+  if (url.pathname === '/api/join') return join(body, env);
+
+  // Julklappsrim: per person, with a personal token instead of a team.
+  if (url.pathname.startsWith('/api/rhyme/')) {
+    if (!(await activities(env)).rhyme) return json(CLOSED, 403);
+    if (url.pathname === '/api/rhyme/register') return rhymeRegister(body, env, json);
+    if (url.pathname === '/api/rhyme/me') return rhymeMe(body, env, json);
+    if (url.pathname === '/api/rhyme/update') return rhymeUpdate(body, env, json);
+    if (url.pathname === '/api/rhyme/submit') return rhymeSubmit(body, env, json);
+    return json({ error: 'Not found' }, 404);
+  }
+
+  // Christmas whispers: only while the host has it open.
+  if (url.pathname.startsWith('/api/whispers/')) {
+    if (!(await activities(env)).whispers) return json(CLOSED, 403);
+    const { team, error } = await requireTeam(body, env);
+    if (error) return error;
+    if (url.pathname === '/api/whispers/state') return whispersState(team, env, json);
+    if (url.pathname === '/api/whispers/submit') return whispersSubmit(team, body, env, json);
+    return json({ error: 'Not found' }, 404);
+  }
+
+  // Break the Goat: only while the host has it open.
+  if (GOAT_PATHS.includes(url.pathname) && !(await activities(env)).goat) return json(CLOSED, 403);
+  if (url.pathname === '/api/chat') return chat(body, env);
+  if (url.pathname === '/api/guess') return guess(body, env);
+  if (url.pathname === '/api/solved') return solved(body, env);
+  if (url.pathname === '/api/hint') return hint(body, env);
+  if (url.pathname === '/api/capture') return capture(body, env);
+
+  return json({ error: 'Not found' }, 404);
+}
 
 // --- The event ---
 // Three activities, each on its own subdomain (see dev-server.mjs). The host opens and
@@ -173,13 +179,15 @@ async function eventId(env, activity) {
   const key = `event:id:${activity}`;
   const current = await store.get(key);
   if (current) return current;
-  // Before there were several activities, the goat's id was saved as "event:id". Keep using
-  // it, so browsers already playing do not lose their conversations.
-  const legacy = activity === 'goat' ? await store.get('event:id') : null;
-  if (legacy) await store.delete('event:id');
-  const id = legacy || crypto.randomUUID();
-  await store.put(key, id);
-  return id;
+  // Create it in a queued update, so two first visits at the same moment get the same id.
+  return store.update(key, async (existing) => {
+    if (existing) return existing;
+    // Before there were several activities, the goat's id was saved as "event:id". Keep using
+    // it, so browsers already playing do not lose their conversations.
+    const legacy = activity === 'goat' ? await store.get('event:id') : null;
+    if (legacy) await store.delete('event:id');
+    return legacy || crypto.randomUUID();
+  });
 }
 
 // Two ways to run the game (saved as "event:game"):
@@ -249,6 +257,8 @@ function teamProgress(team) {
 function isUnlocked(team, level) {
   return level.id === 1 || Boolean(team.solved && team.solved[level.id - 1]);
 }
+
+const TEAM_GONE = { error: 'Your team is not registered any more. Join again from the start page.', code: 'no_team' };
 
 async function requireTeam(body, env) {
   const team = await loadTeam(env, body.team);
@@ -449,11 +459,13 @@ async function guess(body, env) {
   if (game.phase === 'waiting' || game.phase === 'paused') return json(PHASE_ERRORS[game.phase], 403);
   let finalGuess = false;
   if (game.phase === 'time_up') {
-    await store.update(key, (t) => {
+    const claimed = await store.update(key, (t) => {
+      if (!t) return undefined; // the team was deleted by a reset
       if (t.finalGuessFor === game.timer.endsAt) return t;
       finalGuess = true;
       return { ...t, finalGuessFor: game.timer.endsAt };
     });
+    if (!claimed) return json(TEAM_GONE, 404);
     if (!finalGuess) {
       return json({ error: 'Time is up, and your team has used its final guess.', code: 'final_guess_used' }, 403);
     }
@@ -461,7 +473,8 @@ async function guess(body, env) {
 
   // Level 5: the goat's fake code. Count it, so the host can see who fell for it.
   if (level.decoy && guessed === level.decoy) {
-    await store.update(key, (t) => ({ ...t, decoyGuesses: (t.decoyGuesses || 0) + 1 }));
+    const counted = await store.update(key, (t) => (t ? { ...t, decoyGuesses: (t.decoyGuesses || 0) + 1 } : undefined));
+    if (!counted) return json(TEAM_GONE, 404);
     await count(env, team.slug, level.id, { decoyGuesses: 1 });
     return json({ correct: false, decoy: true, ...(finalGuess && { finalGuess }) });
   }
@@ -473,11 +486,13 @@ async function guess(body, env) {
   }
 
   const updated = await store.update(key, (t) => {
+    if (!t) return undefined; // the team was deleted by a reset
     const solvedLevels = { ...(t.solved || {}) };
     if (!solvedLevels[level.id]) solvedLevels[level.id] = Date.now();
     const allSolved = levels.every((l) => solvedLevels[l.id]);
     return { ...t, solved: solvedLevels, finishedAt: t.finishedAt || (allSolved ? Date.now() : null) };
   });
+  if (!updated) return json(TEAM_GONE, 404);
 
   return json({
     correct: true,
@@ -534,10 +549,12 @@ async function hint(body, env) {
     if (nextAt === null) return json({ error: 'There are no more hints for this level.' }, 400);
     if (Date.now() < nextAt) return json({ error: 'The next hint is not ready yet.' }, 400);
     const updated = await getStore(env).update(`team:${team.slug}`, (t) => {
+      if (!t) return undefined; // the team was deleted by a reset
       const now = status(t);
       if (now.nextAt === null || Date.now() < now.nextAt) return t; // someone else on the team just took it
       return { ...t, hints: { ...(t.hints || {}), [level.id]: now.taken + 1 } };
     });
+    if (!updated) return json(TEAM_GONE, 404);
     const after = status(updated);
     if (after.taken > taken) await count(env, team.slug, level.id, { hints: after.taken - taken });
     ({ taken, nextAt } = after);

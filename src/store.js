@@ -26,10 +26,12 @@ export function getStore(env) {
       await kv.put(key, JSON.stringify(value));
     },
     // Read a document, change it with fn(current) and save what fn returns.
+    // If fn returns undefined, nothing is saved (for example when the document was deleted
+    // by a reset while the request was on its way), and update returns undefined.
     async update(key, fn) {
       const run = (queues.get(key) || Promise.resolve()).then(async () => {
         const next = await fn(await store.get(key));
-        await store.put(key, next);
+        if (next !== undefined) await store.put(key, next);
         return next;
       });
       const settled = run.catch(() => {});

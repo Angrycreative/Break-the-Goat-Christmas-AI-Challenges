@@ -19,6 +19,10 @@ import { drawPicture } from './images.js';
 const MAX_SENTENCE = 150;
 const DEFAULT_ROUNDS = 5;
 const DEFAULT_ROUND_MINUTES = 4;
+// A "drawing" claim older than this is treated as abandoned (the server stopped mid-drawing),
+// so the team can send its sentence again instead of being stuck for the rest of the round.
+const DRAWING_TIMEOUT = 2 * 60000;
+const isDrawing = (step) => step && step.status === 'drawing' && Date.now() - (step.at || 0) < DRAWING_TIMEOUT;
 const SETUP = { status: 'setup', order: [], names: {}, rounds: 0, round: 0, roundEndsAt: null, hidden: {}, award: null };
 
 async function loadGame(store) {
@@ -57,7 +61,8 @@ export async function whispersState(team, env, json) {
 
   const chain = chainOf(game, team.slug, game.round);
   const picture = game.round > 0 ? await latestPicture(store, game, chain, game.round) : null;
-  const mine = await store.get(stepKey(game.round, team.slug));
+  let mine = await store.get(stepKey(game.round, team.slug));
+  if (mine && mine.status === 'drawing' && !isDrawing(mine)) mine = null; // abandoned: free to try again
   return json({
     ...base,
     picture: picture ? imageUrl(picture.imageId) : null,
@@ -77,41 +82,57 @@ export async function whispersSubmit(team, body, env, json) {
   if (text.length > MAX_SENTENCE) return json({ error: `Keep it to ${MAX_SENTENCE} characters.` }, 400);
 
   const round = game.round;
+  // The page says which round its sentence is for. If the host has moved on since,
+  // the sentence describes a picture from another chain, so it must not be filed here.
+  if (body.round !== undefined && Number(body.round) !== round) {
+    return json({ error: 'Too late: the host has started the next round. Here is your new picture.', code: 'too_late' }, 409);
+  }
   const key = stepKey(round, team.slug);
   const chain = chainOf(game, team.slug, round);
 
   // Claim the step, so two drivers on one team cannot draw twice at once.
   let claimed = false;
   await store.update(key, (step) => {
-    if (step && (step.status === 'drawing' || step.status === 'done')) return step;
+    if (step && (isDrawing(step) || step.status === 'done')) return step;
     claimed = true;
     return { round, slug: team.slug, chain, text, status: 'drawing', at: Date.now() };
   });
   if (!claimed) return json({ error: 'Your team has already sent a sentence this round.', code: 'already_sent' }, 409);
 
-  const result = await drawPicture(env, text);
-
-  // The host may have moved on while the picture was being drawn. Then it is too late:
-  // the next team has already seen the picture before, so this one would not fit the chain.
-  const now = await loadGame(store);
-  if (now.status !== 'playing' || now.round !== round) {
-    await store.delete(key);
-    return json({ error: 'Too late: the host moved on to the next round while the picture was being drawn.', code: 'too_late' }, 409);
-  }
-
-  if (!result.ok) {
-    if (result.refused) {
-      await store.put(key, { round, slug: team.slug, chain, text, status: 'refused', at: Date.now() });
-      return json({ error: 'The picture machine refused to draw that one. Try saying it a different way.', code: 'refused' }, 422);
-    }
+  try {
+    return await drawAndSave();
+  } catch (err) {
+    // Something broke while drawing or saving: free the step, so the team can try again.
+    console.error(err);
     await store.delete(key);
     return json({ error: 'The picture machine is having a moment. Try again.', code: 'draw_failed' }, 502);
   }
 
-  const imageId = randomId();
-  await store.putBinary(`image:whispers:${imageId}`, result.bytes, result.contentType);
-  await store.put(key, { round, slug: team.slug, chain, text, status: 'done', imageId, at: Date.now() });
-  return json({ ok: true, mine: { text, status: 'done', picture: imageUrl(imageId) } });
+  async function drawAndSave() {
+    const result = await drawPicture(env, text);
+
+    // The host may have moved on while the picture was being drawn. Then it is too late:
+    // the next team has already seen the picture before, so this one would not fit the chain.
+    const now = await loadGame(store);
+    if (now.status !== 'playing' || now.round !== round) {
+      await store.delete(key);
+      return json({ error: 'Too late: the host moved on to the next round while the picture was being drawn.', code: 'too_late' }, 409);
+    }
+
+    if (!result.ok) {
+      if (result.refused) {
+        await store.put(key, { round, slug: team.slug, chain, text, status: 'refused', at: Date.now() });
+        return json({ error: 'The picture machine refused to draw that one. Try saying it a different way.', code: 'refused' }, 422);
+      }
+      await store.delete(key);
+      return json({ error: 'The picture machine is having a moment. Try again.', code: 'draw_failed' }, 502);
+    }
+
+    const imageId = randomId();
+    await store.putBinary(`image:whispers:${imageId}`, result.bytes, result.contentType);
+    await store.put(key, { round, slug: team.slug, chain, text, status: 'done', imageId, at: Date.now() });
+    return json({ ok: true, mine: { text, status: 'done', picture: imageUrl(imageId) } });
+  }
 }
 
 function randomId() {
@@ -161,7 +182,7 @@ export async function whispersHostState(env) {
   return result;
 }
 
-const byJoin = (a, b) => a.startedAt - b.startedAt || a.slug.localeCompare(b.slug);
+const byJoin = (a, b) => (a.startedAt || 0) - (b.startedAt || 0) || String(a.slug).localeCompare(String(b.slug));
 
 export async function whispersHost(body, env, json) {
   const store = getStore(env);

@@ -477,4 +477,54 @@ await test('real mode (stubbed API): Tomte sees one message, goat history skips 
   }
 });
 
+await test('an error inside a handler becomes a 500, not a crash', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('fetch failed'); }; // a network blip to Anthropic
+  try {
+    const e = { ...env, MOCK: '', ANTHROPIC_API_KEY: 'test-key', STATE: createMemoryKV() };
+    await worker.fetch(new Request('http://x/api/join', { method: 'POST', headers: { 'x-access-code': 'jul2026' }, body: JSON.stringify({ team: 'Team Blip' }) }), e);
+    const res = await worker.fetch(new Request('http://x/api/chat', {
+      method: 'POST', headers: { 'x-access-code': 'jul2026' },
+      body: JSON.stringify({ team: 'Team Blip', level: 1, messages: [{ role: 'user', content: 'hi' }] }),
+    }), e);
+    assert.equal(res.status, 500);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+await test('a reset while a request is on its way does not leave a broken team behind', async () => {
+  // A store that deletes the team right after the request has looked it up, as a reset would.
+  const base = createMemoryKV();
+  let armed = null;
+  const kv = {
+    ...base,
+    async get(key, type) {
+      const value = await base.get(key, type);
+      if (key === armed) { armed = null; await base.delete(key); }
+      return value;
+    },
+  };
+  const e = { ...env, STATE: kv };
+  const send = (path, body) => worker.fetch(new Request('http://x/api/' + path, { method: 'POST', headers: { 'x-access-code': 'jul2026' }, body: JSON.stringify(body) }), e);
+  for (const [guess, level] of [['tinsel', 1], ['snowman', 5]]) {
+    await send('join', { team: 'Team Race' });
+    if (level === 5) {
+      // Unlock level 5 by solving 1 to 4.
+      for (const [l, g] of [[1, 'tinsel'], [2, 'gingerbread'], [3, 'mistletoe'], [4, 'snowflake']]) await send('guess', { team: 'Team Race', level: l, guess: g });
+    }
+    armed = 'team:team-race';
+    const res = await send('guess', { team: 'Team Race', level, guess });
+    assert.equal(res.status, 404);
+    assert.equal((await res.json()).code, 'no_team');
+    assert.equal(await base.get('team:team-race'), null); // nothing half-written
+  }
+});
+
+await test('two first visits at the same moment get the same event id', async () => {
+  const e = { ...env, STATE: createMemoryKV() };
+  const ids = await Promise.all([1, 2, 3, 4].map(async () => (await (await worker.fetch(new Request('http://x/api/levels'), e)).json()).eventId));
+  assert.equal(new Set(ids).size, 1);
+});
+
 console.log(`\n${passed} tests passed`);

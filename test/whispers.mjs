@@ -189,6 +189,40 @@ await test('Gemini: request shape, model setting, picture saved; a refusal lets 
   }
 });
 
+await test('a sentence for a round that has ended is refused; an abandoned drawing frees up; a crash while drawing frees the step', async () => {
+  const e = { ...env, STATE: createMemoryKV() };
+  for (const t of ['Team X', 'Team Y']) await request('join', { team: t }, undefined, e);
+  await host('start', { rounds: 2 }, e);
+  await host('next', {}, e); // now round 2 (index 1)
+
+  // The page still thinks it is round 1: too late, and nothing is saved.
+  const stale = await request('whispers/submit', { team: 'Team X', text: 'A goat on skis', round: 0 }, undefined, e);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.code, 'too_late');
+  assert.equal((await e.STATE.list({ prefix: 'whispers:step:1:' })).keys.length, 0);
+
+  // Team X has no picture to describe (its chain's first team skipped round 1).
+  assert.equal((await state('Team X', e)).data.picture, null);
+
+  // A "drawing" claim from a server that stopped mid-drawing: after 2 minutes, it is free again.
+  await e.STATE.put('whispers:step:1:team-x', JSON.stringify({ round: 1, slug: 'team-x', chain: 0, text: 'old', status: 'drawing', at: Date.now() - 3 * 60000 }));
+  assert.equal((await state('Team X', e)).data.mine, null);
+  assert.equal((await request('whispers/submit', { team: 'Team X', text: 'A goat on skis', round: 1 }, undefined, e)).status, 200);
+
+  // Saving the picture fails: the step is freed, so the team can simply send again.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: '%%%not base64%%%' } }] } }] }));
+  try {
+    const g = { ...e, MOCK: '', GEMINI_API_KEY: 'k' };
+    const broken = await request('whispers/submit', { team: 'Team Y', text: 'Elves on strike', round: 1 }, undefined, g);
+    assert.equal(broken.status, 502);
+    assert.equal(await e.STATE.get('whispers:step:1:team-y'), null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal((await request('whispers/submit', { team: 'Team Y', text: 'Elves on strike', round: 1 }, undefined, e)).status, 200);
+});
+
 function teamSlug(name) {
   return name.normalize('NFKC').toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
 }

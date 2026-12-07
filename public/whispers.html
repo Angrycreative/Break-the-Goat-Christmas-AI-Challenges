@@ -289,18 +289,27 @@
       $('gameLead').textContent = 'Someone on your team has sent a sentence. The picture is on its way.';
       $('drawing').hidden = false;
     } else {
-      const first = s.round === 0;
+      // Round 1, or a chain with no picture yet (its first team skipped): start a new scene.
+      const first = s.round === 0 || !s.picture;
       $('gameTitle').textContent = first ? 'Describe a Christmas scene' : 'What is in this picture?';
-      $('gameLead').textContent = first
+      $('gameLead').textContent = s.round === 0
         ? 'Write one sentence about a Christmas scene. The AI will draw it, and the next team will only see the picture.'
-        : 'Another team made this. Describe it in one sentence: the AI draws your sentence, and the next team only sees your picture.';
+        : first
+          ? 'The team before you was too busy eating pepparkakor, so there is no picture for you yet. Start this chain with a Christmas scene of your own.'
+          : 'Another team made this. Describe it in one sentence: the AI draws your sentence, and the next team only sees your picture.';
       $('sentenceLabel').textContent = first ? 'Your Christmas scene' : 'Your description of the picture';
       if (!first && s.picture) {
         if ($('toDescribe').getAttribute('src') !== s.picture) $('toDescribe').src = s.picture;
         $('toDescribe').hidden = false;
       }
       $('sentenceForm').hidden = false;
-      if (changed) { $('sentence').value = ''; countChars(); $('sentenceError').textContent = ''; }
+      if (changed) {
+        // A new round means a new picture: a half-written sentence was about the old one.
+        const hadText = prev && prev.status === 'playing' && $('sentence').value.trim();
+        $('sentence').value = '';
+        countChars();
+        $('sentenceError').textContent = hadText ? 'The host started the next round, so here is a new picture to describe.' : '';
+      }
       if (s.mine && s.mine.status === 'refused' && changed) {
         $('sentence').value = s.mine.text;
         countChars();
@@ -340,9 +349,10 @@
     $('drawing').hidden = false;
     announce('Drawing your picture.');
     try {
-      await api('whispers/submit', { team: state.team, text });
+      await api('whispers/submit', { team: state.team, text, round: state.last ? state.last.round : undefined });
       announce('Your picture is ready.');
     } catch (err) {
+      if (err.code === 'too_late') { state.drawing = false; $('sendBtn').disabled = false; state.last = null; await refresh(); $('sentenceError').textContent = err.message; return; }
       $('sentenceError').textContent = err.message;
       $('sentenceForm').hidden = false;
       $('drawing').hidden = true;

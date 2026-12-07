@@ -98,7 +98,7 @@ export async function rhymeUpdate(body, env, json) {
   const name = clean(body.name, MAX_NAME);
   const about = clean(body.about, MAX_ABOUT);
   if (!name || about.length < 10) return json({ error: 'Write your name and a sentence or two about yourself.' }, 400);
-  await store.update(`rhyme:person:${me.token}`, (p) => ({ ...p, name, about }));
+  await store.update(`rhyme:person:${me.token}`, (p) => (p ? { ...p, name, about } : undefined));
   return json({ ok: true });
 }
 
@@ -114,7 +114,7 @@ export async function rhymeSubmit(body, env, json) {
   const rhyme = String(body.rhyme || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/[^\S\n]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   if (!rhyme) return json({ error: 'Write or paste your rhyme first.' }, 400);
   if (rhyme.length > MAX_RHYME) return json({ error: `Keep it to ${MAX_RHYME} characters. Ask the AI for a shorter one!` }, 400);
-  await store.update(`rhyme:person:${me.token}`, (p) => ({ ...p, rhyme, rhymeAt: Date.now() }));
+  await store.update(`rhyme:person:${me.token}`, (p) => (p ? { ...p, rhyme, rhymeAt: Date.now() } : undefined));
   return json({ ok: true, rhyme });
 }
 

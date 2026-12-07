@@ -74,12 +74,22 @@ const SITE_PAGES = { goat: 'index.html', whispers: 'whispers.html', rhyme: 'rhym
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
-createServer(async (req, res) => {
+async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
 
   if (url.pathname.startsWith('/api/')) {
     const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        res.writeHead(413, { 'content-type': 'application/json; charset=utf-8', connection: 'close' });
+        res.end(JSON.stringify({ error: 'That request is too big.' }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    }
     const request = new Request(url, {
       method: req.method,
       headers: req.headers,
@@ -104,6 +114,21 @@ createServer(async (req, res) => {
     res.end(file);
   } catch {
     res.writeHead(404).end('Not found');
+  }
+}
+
+// Requests are small JSON documents; anything bigger is refused before it is read in full.
+const MAX_BODY = 64 * 1024;
+
+createServer(async (req, res) => {
+  // Nothing a single request does may take the server down for everyone: any error here
+  // (an odd method, a client hanging up, a bug) becomes a 500 for that request only.
+  try {
+    await handle(req, res);
+  } catch (err) {
+    console.error(err);
+    if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'Something went wrong on the server.' }));
   }
 }).listen(port, () => {
   const real = env.ANTHROPIC_API_KEY && env.MOCK !== '1';
