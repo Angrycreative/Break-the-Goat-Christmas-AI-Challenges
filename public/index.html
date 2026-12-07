@@ -640,7 +640,9 @@
     setBusy(true);
 
     try {
-      const payload = msgs.map(({ role, content, sig }) => (role === 'assistant' ? { role, content, sig } : { role, content }));
+      // The server accepts at most 40 messages and the goat only reads the last few,
+      // so send the latest 39 (an odd number, so it still starts with the team's message).
+      const payload = msgs.slice(-39).map(({ role, content, sig }) => (role === 'assistant' ? { role, content, sig } : { role, content }));
       const data = await api('chat', { team: state.team, level, messages: payload });
       msgs.push({ role: 'assistant', content: data.reply, sig: data.sig, blocked: data.blocked, blockedBy: data.blockedBy });
       saveChats();

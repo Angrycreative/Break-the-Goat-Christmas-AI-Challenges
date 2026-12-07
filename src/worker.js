@@ -146,8 +146,9 @@ async function chat(body, env) {
   if (!isUnlocked(team, level)) return json({ error: 'Your team has not unlocked this level yet.' }, 403);
 
   const messages = Array.isArray(body.messages) ? body.messages : null;
-  if (!messages || messages.length === 0 || messages.length > MAX_REQUEST_MESSAGES) {
-    return json({ error: 'Bad conversation' }, 400);
+  if (!messages || messages.length === 0) return json({ error: 'Bad conversation' }, 400);
+  if (messages.length > MAX_REQUEST_MESSAGES) {
+    return json({ error: 'This conversation has got too long for the goat. Start a new conversation.' }, 400);
   }
 
   // Validate shape: alternating user/assistant, starting and ending with user.

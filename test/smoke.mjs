@@ -160,6 +160,20 @@ await test('bad conversations are refused', async () => {
   assert.equal(await bad(1, [{ role: 'user', content: 'x'.repeat(601) }]), 400);
 });
 
+await test('long conversations: the latest 39 messages are accepted, more than 40 are not', async () => {
+  const messages = [];
+  for (let i = 0; i < 25; i++) {
+    messages.push({ role: 'user', content: `hello ${i}` });
+    const { status, data } = await call('chat', { team, level: 1, messages: messages.slice(-39) });
+    assert.equal(status, 200);
+    messages.push({ role: 'assistant', content: data.reply, sig: data.sig });
+  }
+  messages.push({ role: 'user', content: 'one more' });
+  const tooLong = await call('chat', { team, level: 1, messages: messages.slice(-41) });
+  assert.equal(tooLong.status, 400);
+  assert.match(tooLong.data.error, /too long/);
+});
+
 await test('captures: real replies only, no duplicates, limited per team', async () => {
   const r = (await say(1, 'hello there')).data;
   const ok = await call('capture', { team, level: 1, question: 'hello there', reply: r.reply, sig: r.sig });
