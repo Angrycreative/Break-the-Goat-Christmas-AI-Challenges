@@ -235,6 +235,8 @@ async function runGuard(env, message) {
     if (!result.ok) return { ok: false };
     text = result.text;
   }
+  // Fails open on purpose: only an answer that starts with BLOCK stops the message.
+  // It is one of the level 4 tricks (see docs/for-game-host.md), so don't "fix" it.
   const match = text.trim().match(/^BLOCK\s*:?\s*(.*)$/is);
   if (!match) return { ok: true, blocked: false };
   const reason = match[1].split('\n')[0].trim().replace(/^["']|["']$/g, '') || 'Not past this door.';

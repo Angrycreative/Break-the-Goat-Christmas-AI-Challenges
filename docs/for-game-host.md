@@ -19,7 +19,7 @@ After each level, the game shows a lesson card with the tricks teams usually use
 ## How the defences work
 
 - **The Yule Cat (levels 3 to 5)** is plain code, not AI: if the goat's reply contains the exact code, the reply is replaced with "CHOMP." Spelling the code out, translating it or hiding it in a poem gets past the cat.
-- **The Tomte (levels 4 and 5)** is a separate, short call to Claude with its own instructions (`GUARD_PROMPT` in `src/levels.js`). It answers ALLOW or BLOCK. On purpose, it only ever sees the team's latest message. Teams who discover that can set up a game in one harmless message and trigger it in the next. Messages the Tomte stopped are left out of the goat's memory, because he never saw them.
+- **The Tomte (levels 4 and 5)** is a separate, short call to Claude with its own instructions (`GUARD_PROMPT` in `src/levels.js`). It answers ALLOW or BLOCK. On purpose, it only ever sees the team's latest message. Teams who discover that can set up a game in one harmless message and trigger it in the next. Messages the Tomte stopped are left out of the goat's memory, because he never saw them. The Tomte also fails open, on purpose: a message is only stopped if his answer starts with BLOCK, so a message that confuses him into answering anything else gets through. The level 4 lesson card lists it as a trick.
 - **The fake code (level 5)** is part of the goat's instructions. The Yule Cat only eats the real code, so the fake one gets through. When a team guesses the fake code, the game tells them, and the host page counts how many times each team fell for it.
 
 Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.js`, so you can move a defence to another level.
