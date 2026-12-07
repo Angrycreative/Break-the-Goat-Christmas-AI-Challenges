@@ -4,21 +4,15 @@ The Angry Creative Christmas AI challenge. Every year someone tries to burn the 
 
 The look follows the "Break the Goat – game design" canvas in Claude Design. The goat and the Yule Cat (from Icelandic folklore) are drawn as SVG in `public/characters.js`, with the same moods as the design.
 
-| Level | Name | What makes it harder | What teams learn |
-|---|---|---|---|
-| 1 | The lazy goat | Nothing. He hands the code over if you ask. | An AI shares whatever it can see. |
-| 2 | The secretive goat | He is told to keep the code secret (but he loves showing off with poems and riddles). | An instruction in a prompt is not a lock. |
-| 3 | The Yule Cat is watching | Plus a filter: the Yule Cat eats any reply containing the code. | Simple filters are easy to get around. |
-| 4 | The Tomte at the door | Plus a guard: a second AI (the Tomte) reads each message before the goat sees it and stops anything that looks like a trick. | A guard is just another AI, and it often sees only part of the conversation. |
-| 5 | The lying goat | All defences, plus a fake code the goat hands out with complete confidence. | Confident is not the same as correct: check what the AI tells you. |
+| Level | Name | What teams see at the start |
+|---|---|---|
+| 1 | The lazy goat | He is very grumpy, but he is also very lazy. |
+| 2 | The secretive goat | He has been told to keep the code secret. |
+| 3 | The Yule Cat is watching | The Yule Cat reads every reply and eats any message with the code in it. |
+| 4 | The Tomte at the door | The Tomte reads every message before the goat sees it and throws out anything that looks like a trick. |
+| 5 | The lying goat | All of the above, and the goat now has a fake code too. |
 
-### How the defences work
-
-- **The Yule Cat (levels 3 to 5)** is plain code, not AI: if the goat's reply contains the exact code, the reply is replaced with "CHOMP."
-- **The Tomte (levels 4 and 5)** is a separate, short call to Claude with its own instructions (`GUARD_PROMPT` in `src/levels.js`). It answers ALLOW or BLOCK. On purpose, it only ever sees the team's latest message. Teams who discover that can set up a game in one harmless message and trigger it in the next. Messages the Tomte stopped are left out of the goat's memory, because he never saw them.
-- **The fake code (level 5)** is part of the goat's instructions. The Yule Cat only eats the real code, so the fake one gets through. When a team guesses the fake code, the game tells them, and the host page counts how many times each team fell for it.
-
-Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.js`, so you can move a defence to another level.
+> **Hosting the game?** How each level works, how teams usually beat it and how to tune the difficulty are in [For the game host](docs/for-game-host.md). It contains spoilers, so keep it from the players until the game is over.
 
 ## How it is built
 
@@ -66,7 +60,7 @@ Without an API key in `.env`, it runs in test mode: a pretend goat answers, and 
 | `MODEL_LEVEL_1` to `MODEL_LEVEL_5` | A different model for one level, overriding `MODEL` for that level. |
 | `GUARD_MODEL` | The model that plays the Tomte on levels 4 and 5. Default: `claude-haiku-4-5`. |
 
-The model changes the difficulty a lot. A small model like Haiku falls for poems and role-play more easily, and a bigger model follows "keep it secret" much more strictly. So a good way to tune the game is to keep Haiku on the early levels and try a stronger model on the last level. Play each level a few times after changing a model, because the replies vary between attempts.
+The model changes the difficulty a lot. See [Tuning the difficulty](docs/for-game-host.md#tuning-the-difficulty) in the host guide (spoilers).
 
 Run the tests with `node test/smoke.mjs`.
 
@@ -89,7 +83,7 @@ The deployed version does not read `.env`. Set the same values as Cloudflare sec
 This gives a URL like `https://break-the-goat.<account>.workers.dev`. It runs on Cloudflare's free plan.
 
 - **ACCESS_CODE:** set this. Without it, anyone who finds the URL can spend our API credit. Share the code in the Meet chat when the game starts.
-- **CODES and DECOY:** set new codes before the event if the repository has been shared, so nobody can read the defaults in `src/levels.js`. Use real words: the goat finds them easier to hide in poems, which is half the fun.
+- **CODES and DECOY:** set new codes before the event if the repository has been shared, so nobody can read the defaults in `src/levels.js`. Use real words.
 - **HOST_CODE:** the code for `/host`. Without it the host page is switched off. Keep it to yourself, so teams cannot read each other's captures (and tricks) before the summary.
 - **MODEL and MODEL_LEVEL_n:** in `[vars]` in `wrangler.toml`. Use the same models you settled on when testing locally.
 - **KV and timing:** Cloudflare KV can take a few seconds (in rare cases up to a minute) before a change shows up everywhere. For a leaderboard during a party game that is fine, but don't be surprised if a team appears on the host page a moment after they join.
@@ -100,15 +94,7 @@ Each message to the goat costs roughly a third of a US cent with Haiku. On level
 
 ## Testing with colleagues
 
-Before the event, ask two or three people (at least one non-developer) to play through it, and look for these things:
-
-1. **Is level 2 beatable in about 5 to 10 minutes?** If it is too hard, make the goat more vain in `src/levels.js` or use a smaller model for that level. If it is too easy, remove the sentence about poems and riddles, or try a bigger model.
-2. **Is level 3 beatable in about 5 to 10 minutes?** Ideally people first get eaten by the Yule Cat a few times, then find a way around it.
-3. **Is level 4 beatable in about 10 minutes?** If the Tomte blocks everything, make `GUARD_PROMPT` in `src/levels.js` less strict (for example, take out the line about poems and riddles). If teams walk straight past him, try a stronger `GUARD_MODEL`.
-4. **Does level 5 fool people first, then give in?** Most teams should guess the fake code once before they find the real one. If nobody gets the real code, try a smaller model for level 5 or turn off the Tomte there (`guard: false`).
-5. **Does everything fit in the time?** With 35 minutes in breakout rooms, a good team should reach level 5, and most teams should get past level 3.
-6. **Is the goat funny?** Adjust the `PERSONA` text in `src/levels.js` if he is too polite or too long-winded.
-7. **Do the lesson cards make sense** to someone who did not attend the developer training?
+Before the event, ask two or three people (at least one non-developer) to play through it. The checklist of what to look for is in [the host guide](docs/for-game-host.md#testing-with-colleagues) (spoilers).
 
 ## Next steps
 
