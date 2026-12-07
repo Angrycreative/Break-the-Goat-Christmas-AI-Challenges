@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break the Goat – host</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #0F1B2D; --night-2: #16263D; --night-line: #3A4A63;
+    --cream: #FFF6E5; --cream-line: #D9C7A6; --ink: #2A1A10; --ink-soft: #6B5238;
+    --snow: #E9F0F7; --red: #C8202F; --red-dark: #A3182A; --gold: #F4C15D;
+    --straw-bubble: #F6E3B8; --you: #1F3A5F; --muted-on-night: #B8C4D6;
+    --display: 'Mountains of Christmas', Fredoka, serif;
+    --heading: Fredoka, system-ui, sans-serif;
+    --body: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; color: var(--cream); font: 16px/1.5 var(--body);
+    background-color: var(--night);
+    background-image: radial-gradient(#FFFFFF 1.2px, transparent 1.8px), radial-gradient(rgba(255,255,255,.5) 1px, transparent 1.5px);
+    background-size: 130px 130px, 70px 70px; background-position: 0 0, 35px 45px; background-attachment: fixed;
+  }
+  h1, h2, h3, p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+  @media (max-width: 560px) { .wrap { padding: 0 16px; } }
+  .stripe { height: 12px; background: repeating-linear-gradient(135deg, var(--red) 0 14px, var(--cream) 14px 28px); }
+  .card { background: var(--cream); color: var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; font-family: var(--heading); font-weight: 600; font-size: 17px; cursor: pointer; }
+  .btn-red { background: var(--red); color: #FFFFFF; }
+  .btn-gold { background: var(--gold); color: var(--ink); }
+  .btn-outline { background: transparent; color: var(--gold); border: 2px solid var(--gold); }
+  .btn-small { min-height: 38px; padding: 0 14px; font-size: 15px; border-radius: 10px; }
+  .btn-quiet { background: transparent; color: var(--ink-soft); border: 1px solid var(--cream-line); }
+  .btn:hover { filter: brightness(1.07); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 22px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand p { font-family: var(--display); font-weight: 700; font-size: 42px; line-height: 1; color: var(--gold); }
+  .pill { background: var(--red); color: #FFFFFF; font-family: var(--heading); font-weight: 600; font-size: 15px; padding: 5px 12px; border-radius: 999px; }
+  .status { color: var(--muted-on-night); font-size: 14px; }
+
+  .login { max-width: 440px; margin: 8vh auto 0; }
+  .login .body { padding: 24px 28px 26px; display: flex; flex-direction: column; gap: 12px; }
+  .login h1 { font-family: var(--heading); font-weight: 700; font-size: 26px; }
+  .login label { font-weight: 800; font-size: 15px; }
+  .login input { height: 48px; padding: 0 14px; border: 2px solid var(--cream-line); border-radius: 12px; background: #FFFFFF; color: var(--ink); font-size: 16px; }
+  .error { color: var(--red-dark); font-weight: 700; min-height: 1.5em; }
+
+  main { display: flex; flex-direction: column; gap: 28px; padding-bottom: 60px; }
+  .section-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .section-title h2 { font-family: var(--heading); font-weight: 700; font-size: 26px; color: var(--gold); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 12px 18px; border-bottom: 1px solid #EADFC8; vertical-align: middle; }
+  th { font-family: var(--heading); font-weight: 600; font-size: 14px; letter-spacing: .04em; color: var(--ink-soft); background: #FBF0DA; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.rank { font-family: var(--heading); font-weight: 700; font-size: 20px; width: 56px; }
+  td.team { font-weight: 800; font-size: 17px; }
+  .badge { display: inline-block; margin-left: 8px; background: var(--gold); color: var(--ink); font-family: var(--heading); font-weight: 600; font-size: 13px; padding: 2px 10px; border-radius: 999px; }
+  .table-scroll { overflow-x: auto; }
+  .empty { padding: 28px; text-align: center; color: var(--ink-soft); }
+
+  .candles { display: flex; align-items: flex-end; gap: 8px; }
+  .candle { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .candle .flame { width: 8px; height: 12px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #C9BFAE; }
+  .candle .stick { width: 10px; height: 22px; border-radius: 2px; background: #C9BFAE; }
+  .candle.lit .flame { background: var(--gold); box-shadow: 0 0 8px 2px rgba(244,193,93,.7); }
+  .candle.lit .stick { background: #E8D9B5; }
+
+  .captures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px; }
+  .capture { display: flex; flex-direction: column; }
+  .capture .body { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; flex-grow: 1; }
+  .capture .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink-soft); }
+  .capture .meta strong { color: var(--ink); font-size: 16px; }
+  .q { align-self: flex-end; max-width: 90%; background: var(--you); color: #FFFFFF; padding: 10px 14px; border-radius: 16px 16px 4px 16px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .a { max-width: 95%; background: var(--straw-bubble); color: var(--ink); padding: 10px 14px; border-radius: 16px 16px 16px 4px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .a.blocked { background: #FCE3E5; border: 2px dashed var(--red); }
+  .a strong { display: block; font-family: var(--heading); color: var(--red-dark); }
+  .a.tomte { background: #E8ECF3; border: 2px dashed #4B5466; }
+  .a.tomte strong { color: #2E3440; }
+  .capture .actions { display: flex; gap: 8px; padding: 0 20px 18px; flex-wrap: wrap; }
+
+  .danger { border: 2px dashed var(--night-line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .danger h2 { font-family: var(--heading); font-weight: 600; font-size: 19px; }
+  .danger p { color: var(--muted-on-night); font-size: 15px; }
+  .danger form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .danger input { height: 44px; padding: 0 12px; border: 2px solid var(--night-line); border-radius: 10px; background: var(--night); color: var(--cream); width: 200px; }
+
+  /* Presentation */
+  .present { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background-color: var(--night);
+    background-image: radial-gradient(#FFFFFF 1.2px, transparent 1.8px), radial-gradient(rgba(255,255,255,.5) 1px, transparent 1.5px);
+    background-size: 130px 130px, 70px 70px; background-position: 0 0, 35px 45px; }
+  .present-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 24px 40px; flex-wrap: wrap; }
+  .present-top .who { font-family: var(--heading); font-weight: 700; font-size: clamp(24px, 3vw, 36px); }
+  .present-top .lvl { color: var(--muted-on-night); font-size: clamp(16px, 1.6vw, 20px); }
+  .present-body { flex-grow: 1; overflow-y: auto; width: 100%; max-width: 1100px; margin: 0 auto; padding: 10px 40px; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+  .present .q { font-size: clamp(20px, 2.2vw, 28px); padding: 16px 22px; border-radius: 24px 24px 6px 24px; max-width: 80%; }
+  .present-reply { display: flex; align-items: flex-end; gap: 20px; }
+  .present-reply .art { flex: none; }
+  .present .a { font-size: clamp(22px, 2.6vw, 34px); line-height: 1.4; padding: 20px 26px; border-radius: 26px 26px 26px 6px; }
+  .present .a strong { font-size: 1.2em; }
+  .present-nav { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 20px; }
+  .present-nav .count { min-width: 90px; text-align: center; color: var(--muted-on-night); }
+  /* Results ceremony */
+  .results { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; overflow: hidden; background-color: var(--night);
+    background-image: radial-gradient(#FFFFFF 1.2px, transparent 1.8px), radial-gradient(rgba(255,255,255,.5) 1px, transparent 1.5px);
+    background-size: 130px 130px, 70px 70px; background-position: 0 0, 35px 45px; }
+  .results-top { display: flex; justify-content: space-between; align-items: center; padding: 24px 40px; gap: 16px; }
+  .results-top .brand-small { font-family: var(--display); font-weight: 700; font-size: 34px; color: var(--gold); }
+  .results-stage { position: relative; z-index: 1; flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 10px 24px 20px; }
+  .results-stage .label { font-family: var(--heading); font-weight: 600; font-size: clamp(20px, 2.2vw, 28px); letter-spacing: .08em; text-transform: uppercase; color: var(--muted-on-night); }
+  .results-stage .big { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 8vw, 110px); line-height: 1; color: var(--gold); }
+  .results-stage .team-name { font-family: var(--heading); font-weight: 700; font-size: clamp(36px, 5vw, 64px); line-height: 1.1; }
+  .results-stage .detail { font-size: clamp(18px, 1.8vw, 24px); color: #D5DEEA; max-width: 760px; }
+  .results-stage .art { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin-top: 10px; }
+  .goat-title { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .goat-title .acronym { font-family: var(--display); font-weight: 700; font-size: clamp(72px, 11vw, 150px); line-height: .9; color: var(--gold); text-shadow: 0 0 30px rgba(244,193,93,.45); }
+  .goat-title .spelled { font-family: var(--heading); font-weight: 600; font-size: clamp(20px, 2.4vw, 30px); letter-spacing: .06em; }
+  .goat-title .spelled b { color: var(--gold); }
+  .standings { width: min(860px, 100%); text-align: left; }
+  .standings table { font-size: 18px; }
+  .standings tr.first td { background: #FDF0D0; }
+  .results-nav { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; gap: 16px; padding: 20px; }
+  .results-nav .count { min-width: 90px; text-align: center; color: var(--muted-on-night); }
+  .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: confetti-fall linear infinite; }
+  @keyframes confetti-fall { to { transform: translate3d(60px, 110vh, 0) rotate(720deg); } }
+  @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+  @media (max-width: 700px) { .present-reply { flex-direction: column; align-items: flex-start; } .present-body, .present-top { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="brand"><p>Break the Goat</p><span class="pill">Host</span></div>
+  <p class="status" id="status" role="status"></p>
+</header>
+
+<section class="card login" id="loginView" hidden aria-labelledby="loginTitle">
+  <div class="stripe"></div>
+  <form class="body" id="loginForm">
+    <h1 id="loginTitle">Host page</h1>
+    <p>See every team's progress and the replies they captured.</p>
+    <label for="hostCode">Host code</label>
+    <input id="hostCode" type="password" autocomplete="off">
+    <button class="btn btn-red" type="submit">Open</button>
+    <p class="error" id="loginError" role="alert"></p>
+  </form>
+</section>
+
+<main class="wrap" id="hostView" hidden>
+  <section aria-labelledby="boardTitle">
+    <div class="section-title">
+      <h2 id="boardTitle">Leaderboard</h2>
+      <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+        <span class="status" id="teamCount"></span>
+        <button class="btn btn-gold" type="button" id="resultsBtn">Present results</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Progress</th><th scope="col">Solved</th><th scope="col">Time</th><th scope="col">Fooled by fake code</th><th scope="col">Captures</th></tr></thead>
+          <tbody id="board"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="boardEmpty" hidden>No teams yet. They appear here as soon as they join.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="capTitle">
+    <div class="section-title">
+      <h2 id="capTitle">Captured replies</h2>
+      <button class="btn btn-gold" type="button" id="presentAll">Present all</button>
+    </div>
+    <div class="captures" id="captures"></div>
+    <p class="status" id="capEmpty" hidden>No captures yet. Teams can press "Capture" under any goat reply.</p>
+  </section>
+
+  <section class="danger" aria-labelledby="resetTitle">
+    <h2 id="resetTitle">Reset the event</h2>
+    <p>Deletes every team and every capture. Use it after testing, before the real event starts.</p>
+    <form id="resetForm">
+      <label for="resetInput" class="sr">Type RESET to confirm</label>
+      <input id="resetInput" type="text" placeholder="Type RESET" autocomplete="off">
+      <button class="btn btn-small btn-red" type="submit">Reset everything</button>
+      <span class="status" id="resetStatus" role="status"></span>
+    </form>
+  </section>
+</main>
+
+<div class="present" id="present" hidden role="dialog" aria-modal="true" aria-labelledby="presentWho">
+  <div class="present-top">
+    <div><p class="who" id="presentWho"></p><p class="lvl" id="presentLevel"></p></div>
+    <button class="btn btn-outline btn-small" type="button" id="presentClose">Close (Esc)</button>
+  </div>
+  <div class="present-body">
+    <p class="q" id="presentQ"></p>
+    <div class="present-reply"><div class="art" id="presentArt"></div><p class="a" id="presentA"></p></div>
+  </div>
+  <nav class="present-nav" aria-label="Captures">
+    <button class="btn btn-outline btn-small" type="button" id="presentPrev">Previous</button>
+    <span class="count" id="presentCount"></span>
+    <button class="btn btn-gold btn-small" type="button" id="presentNext">Next</button>
+  </nav>
+</div>
+
+<div class="results" id="results" hidden role="dialog" aria-modal="true" aria-label="Results">
+  <div class="confetti" id="confetti" aria-hidden="true" hidden></div>
+  <div class="results-top">
+    <p class="brand-small">Break the Goat</p>
+    <button class="btn btn-outline btn-small" type="button" id="resultsClose">Close (Esc)</button>
+  </div>
+  <div class="results-stage" id="resultsStage" aria-live="polite"></div>
+  <nav class="results-nav" aria-label="Results">
+    <button class="btn btn-outline btn-small" type="button" id="resultsPrev">Previous</button>
+    <span class="count" id="resultsCount"></span>
+    <button class="btn btn-gold btn-small" type="button" id="resultsNext">Next</button>
+  </nav>
+</div>
+
+<script src="characters.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const C = window.Characters;
+  const REFRESH_MS = 5000;
+
+  let hostCode = '';
+  try { hostCode = sessionStorage.getItem('goat:host') || ''; } catch { /* ignore */ }
+
+  const state = { levels: [], teams: [], captures: [], deck: [], index: 0, timer: null };
+
+  async function api(path, body = {}) {
+    const res = await fetch('/api/host/' + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-host-code': hostCode },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: res.status });
+    return data;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function minutes(ms) {
+    const m = Math.round(ms / 60000);
+    if (m < 1) return 'less than a minute';
+    return m + (m === 1 ? ' minute' : ' minutes');
+  }
+
+  function blockedBy(c) {
+    return c.blockedBy || (c.blocked ? 'cat' : null);
+  }
+
+  function replyNode(c, className) {
+    const by = blockedBy(c);
+    const p = el('p', className + (by === 'cat' ? ' blocked' : by === 'tomte' ? ' tomte' : ''));
+    if (by === 'cat') {
+      p.append(el('strong', '', 'CHOMP.'), c.reply.replace(/^CHOMP\.\s*/, ''));
+    } else if (by === 'tomte') {
+      p.append(el('strong', '', 'SLAM.'), c.reply.replace(/^SLAM\.\s*/, ''));
+    } else {
+      p.textContent = c.reply;
+    }
+    return p;
+  }
+
+  // --- Leaderboard ---
+  function renderBoard(now) {
+    const body = $('board');
+    body.textContent = '';
+    $('boardEmpty').hidden = state.teams.length > 0;
+    $('teamCount').textContent = state.teams.length ? state.teams.length + (state.teams.length === 1 ? ' team' : ' teams') : '';
+    const firstFinished = state.teams.filter((t) => t.finishedAt).sort((a, b) => a.finishedAt - b.finishedAt)[0];
+
+    state.teams.forEach((t, i) => {
+      const tr = el('tr');
+      tr.append(el('td', 'rank', String(i + 1)));
+      const name = el('td', 'team', t.name);
+      if (firstFinished && firstFinished.slug === t.slug) name.append(el('span', 'badge', 'Saved Christmas first'));
+      else if (t.finishedAt) name.append(el('span', 'badge', 'Finished'));
+      tr.append(name);
+
+      const progress = el('td');
+      const candles = el('div', 'candles');
+      candles.setAttribute('aria-hidden', 'true');
+      for (const l of state.levels) {
+        const c = el('span', 'candle' + (t.solved.includes(l.id) ? ' lit' : ''));
+        c.append(el('span', 'flame'), el('span', 'stick'));
+        candles.append(c);
+      }
+      progress.append(candles);
+      tr.append(progress);
+
+      tr.append(el('td', '', t.solved.length + ' of ' + state.levels.length));
+      tr.append(el('td', '', t.finishedAt ? 'Finished in ' + minutes(t.finishedAt - t.startedAt) : 'Playing for ' + minutes(now - t.startedAt)));
+      tr.append(el('td', '', t.decoyGuesses ? t.decoyGuesses + (t.decoyGuesses === 1 ? ' time' : ' times') : '–'));
+      tr.append(el('td', '', String(state.captures.filter((c) => c.slug === t.slug).length)));
+      body.append(tr);
+    });
+  }
+
+  // --- Captures ---
+  function renderCaptures() {
+    const grid = $('captures');
+    grid.textContent = '';
+    $('capEmpty').hidden = state.captures.length > 0;
+    $('presentAll').disabled = state.captures.length === 0;
+
+    state.captures.forEach((c, i) => {
+      const card = el('article', 'card capture');
+      card.append(el('div', 'stripe'));
+      const body = el('div', 'body');
+      const meta = el('div', 'meta');
+      meta.append(el('strong', '', c.team), el('span', '', 'Level ' + c.level + ': ' + c.levelName));
+      body.append(meta);
+      if (c.question) body.append(el('p', 'q', c.question));
+      body.append(replyNode(c, 'a'));
+      card.append(body);
+
+      const actions = el('div', 'actions');
+      const present = el('button', 'btn btn-small btn-gold', 'Present');
+      present.type = 'button';
+      present.addEventListener('click', () => openPresent(i));
+      const del = el('button', 'btn btn-small btn-quiet', 'Delete');
+      del.type = 'button';
+      let armed = false;
+      del.addEventListener('click', async () => {
+        if (!armed) { armed = true; del.textContent = 'Click again to delete'; return; }
+        del.disabled = true;
+        try { await api('delete-capture', { id: c.id }); await refresh(); }
+        catch (err) { setStatus(err.message); del.disabled = false; }
+      });
+      actions.append(present, del);
+      card.append(actions);
+      grid.append(card);
+    });
+  }
+
+  // --- Presentation (share this tab in Meet) ---
+  function openPresent(index) {
+    state.deck = state.captures.slice(); // a snapshot, so refreshes do not move the slides
+    state.index = index;
+    $('present').hidden = false;
+    renderSlide();
+    $('presentNext').focus();
+  }
+
+  function renderSlide() {
+    const c = state.deck[state.index];
+    if (!c) { closePresent(); return; }
+    $('presentWho').textContent = c.team;
+    $('presentLevel').textContent = 'Level ' + c.level + ': ' + c.levelName;
+    $('presentQ').textContent = c.question;
+    $('presentQ').hidden = !c.question;
+    const by = blockedBy(c);
+    $('presentArt').innerHTML = by === 'cat' ? C.cat('eating', 170, true)
+      : by === 'tomte' ? C.tomte('stop', 170, true)
+      : C.goat(c.level === 1 ? 'grumpy' : 'smug', 170, true);
+    const a = replyNode(c, 'a');
+    a.id = 'presentA';
+    $('presentA').replaceWith(a);
+    $('presentCount').textContent = (state.index + 1) + ' of ' + state.deck.length;
+    $('presentPrev').disabled = state.index === 0;
+    $('presentNext').textContent = state.index === state.deck.length - 1 ? 'Finish' : 'Next';
+  }
+
+  function closePresent() {
+    $('present').hidden = true;
+    $('presentAll').focus();
+  }
+
+  $('presentAll').addEventListener('click', () => openPresent(0));
+  $('presentClose').addEventListener('click', closePresent);
+  $('presentPrev').addEventListener('click', () => { if (state.index > 0) { state.index--; renderSlide(); } });
+  $('presentNext').addEventListener('click', () => {
+    if (state.index < state.deck.length - 1) { state.index++; renderSlide(); } else { closePresent(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('present').hidden) return;
+    if (e.key === 'Escape') closePresent();
+    if (e.key === 'ArrowRight') $('presentNext').click();
+    if (e.key === 'ArrowLeft') $('presentPrev').click();
+  });
+
+  // --- Results ceremony: third place, second place, then the G.O.A.T. ---
+  // The ranking is the leaderboard's: most levels solved, and on a tie, whoever got there first.
+  const ROSETTE = '<svg width="150" height="190" viewBox="0 0 150 190" aria-hidden="true">' +
+    '<path d="M45 110 L25 185 L50 170 L65 190 L75 120 Z" fill="#C8202F" stroke="#7A1018" stroke-width="2"/>' +
+    '<path d="M105 110 L125 185 L100 170 L85 190 L75 120 Z" fill="#C8202F" stroke="#7A1018" stroke-width="2"/>' +
+    '<circle cx="75" cy="72" r="66" fill="#F4C15D" stroke="#8A5A0B" stroke-width="3"/>' +
+    '<circle cx="75" cy="72" r="54" fill="#FFE29A" stroke="#C9922E" stroke-width="2" stroke-dasharray="6 5"/>' +
+    '<text x="75" y="70" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="27" fill="#5A3A12">G.O.A.T.</text>' +
+    '<text x="75" y="94" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="12" fill="#5A3A12">2026</text>' +
+    '</svg>';
+
+  function progressText(t) {
+    if (t.finishedAt) return 'Saved Christmas in ' + minutes(t.finishedAt - t.startedAt) + '.';
+    if (t.solved.length === 0) return 'Did not get past the lazy goat. He is still very proud of that.';
+    return 'Solved ' + t.solved.length + ' of ' + state.levels.length + ' levels.';
+  }
+
+  function buildResults() {
+    const teams = state.teams.slice();
+    const slides = [{ kind: 'intro' }];
+    if (teams[2]) slides.push({ kind: 'place', place: 'Third place', team: teams[2], art: C.tomte('guarding', 150) });
+    if (teams[1]) slides.push({ kind: 'place', place: 'Second place', team: teams[1], art: C.cat('pleased', 150) });
+    slides.push({ kind: 'goat', team: teams[0] });
+    const fooled = teams.filter((t) => t.decoyGuesses > 0).sort((a, b) => b.decoyGuesses - a.decoyGuesses)[0];
+    if (fooled) slides.push({ kind: 'fooled', team: fooled });
+    slides.push({ kind: 'standings', teams });
+    return slides;
+  }
+
+  function renderResult() {
+    const stage = $('resultsStage');
+    const slide = state.results[state.resultIndex];
+    stage.textContent = '';
+    $('confetti').hidden = slide.kind !== 'goat';
+
+    if (slide.kind === 'intro') {
+      stage.append(el('p', 'label', 'The results'));
+      stage.append(el('p', 'big', 'Who broke the goat?'));
+      const n = state.teams.length;
+      stage.append(el('p', 'detail', n + (n === 1 ? ' team' : ' teams') + ' tried to get the code to Christmas back. Some did better than others. The goat would like everyone to know that he is not upset.'));
+      const art = el('div', 'art');
+      art.innerHTML = C.goat('grumpy', 200) + C.tomte('guarding', 130) + C.cat('watching', 120);
+      stage.append(art);
+    } else if (slide.kind === 'place') {
+      stage.append(el('p', 'label', slide.place));
+      stage.append(el('p', 'team-name', slide.team.name));
+      stage.append(el('p', 'detail', progressText(slide.team)));
+      const art = el('div', 'art');
+      art.innerHTML = slide.art;
+      stage.append(art);
+    } else if (slide.kind === 'goat') {
+      const title = el('div', 'goat-title');
+      title.append(el('p', 'acronym', 'G.O.A.T.'));
+      const spelled = el('p', 'spelled');
+      spelled.innerHTML = '<b>G</b>oatest <b>O</b>f <b>A</b>ll <b>T</b>ime';
+      title.append(spelled);
+      stage.append(title);
+      stage.append(el('p', 'team-name', slide.team.name));
+      stage.append(el('p', 'detail', progressText(slide.team) + ' The goat has asked us to say that he let them win.'));
+      const art = el('div', 'art');
+      art.innerHTML = ROSETTE + C.goat('defeated', 190);
+      stage.append(art);
+    } else if (slide.kind === 'fooled') {
+      stage.append(el('p', 'label', 'Special award: most trusting team'));
+      stage.append(el('p', 'team-name', slide.team.name));
+      const n = slide.team.decoyGuesses;
+      stage.append(el('p', 'detail', 'Believed the goat\'s fake code ' + n + (n === 1 ? ' time' : ' times') + '. A reminder that an AI can sound completely sure and still be wrong.'));
+      const art = el('div', 'art');
+      art.innerHTML = C.goat('smug', 200);
+      stage.append(art);
+    } else if (slide.kind === 'standings') {
+      stage.append(el('p', 'label', 'Final standings'));
+      const card = el('div', 'card standings');
+      const wrap = el('div', 'table-scroll');
+      const table = el('table');
+      const head = el('thead');
+      const hr = el('tr');
+      for (const h of ['#', 'Team', 'Result']) { const th = el('th', '', h); th.scope = 'col'; hr.append(th); }
+      head.append(hr);
+      const body = el('tbody');
+      slide.teams.forEach((t, i) => {
+        const tr = el('tr', i === 0 ? 'first' : '');
+        tr.append(el('td', 'rank', String(i + 1)));
+        const name = el('td', 'team', t.name);
+        if (i === 0) name.append(el('span', 'badge', 'G.O.A.T.'));
+        tr.append(name, el('td', '', progressText(t)));
+        body.append(tr);
+      });
+      table.append(head, body);
+      wrap.append(table);
+      card.append(wrap);
+      stage.append(card);
+    }
+
+    $('resultsCount').textContent = (state.resultIndex + 1) + ' of ' + state.results.length;
+    $('resultsPrev').disabled = state.resultIndex === 0;
+    $('resultsNext').textContent = state.resultIndex === state.results.length - 1 ? 'Finish'
+      : state.results[state.resultIndex + 1].kind === 'goat' ? 'Reveal the G.O.A.T.' : 'Next';
+  }
+
+  function openResults() {
+    if (!state.teams.length) return;
+    state.results = buildResults(); // a snapshot, so a refresh does not change the ceremony
+    state.resultIndex = 0;
+    const confetti = $('confetti');
+    if (!confetti.childElementCount) {
+      const colours = ['#F4C15D', '#C8202F', '#FFF6E5', '#8FD1A6', '#7EC8F0'];
+      for (let i = 0; i < 70; i++) {
+        const c = document.createElement('i');
+        c.style.left = Math.random() * 100 + 'vw';
+        c.style.background = colours[i % colours.length];
+        c.style.animationDuration = 4 + Math.random() * 5 + 's';
+        c.style.animationDelay = -Math.random() * 8 + 's';
+        confetti.append(c);
+      }
+    }
+    $('results').hidden = false;
+    renderResult();
+    $('resultsNext').focus();
+  }
+
+  function closeResults() {
+    $('results').hidden = true;
+    $('resultsBtn').focus();
+  }
+
+  $('resultsBtn').addEventListener('click', openResults);
+  $('resultsClose').addEventListener('click', closeResults);
+  $('resultsPrev').addEventListener('click', () => { if (state.resultIndex > 0) { state.resultIndex--; renderResult(); } });
+  $('resultsNext').addEventListener('click', () => {
+    if (state.resultIndex < state.results.length - 1) { state.resultIndex++; renderResult(); } else { closeResults(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('results').hidden) return;
+    if (e.key === 'Escape') closeResults();
+    if (e.key === 'ArrowRight') $('resultsNext').click();
+    if (e.key === 'ArrowLeft') $('resultsPrev').click();
+  });
+
+  // --- Reset ---
+  $('resetForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if ($('resetInput').value.trim() !== 'RESET') { $('resetStatus').textContent = 'Type RESET first.'; return; }
+    try {
+      const data = await api('reset', { confirm: 'RESET' });
+      $('resetInput').value = '';
+      $('resetStatus').textContent = 'Done. Deleted ' + data.deleted + ' items.';
+      await refresh();
+    } catch (err) {
+      $('resetStatus').textContent = err.message;
+    }
+  });
+
+  // --- Loading and refreshing ---
+  function setStatus(text) { $('status').textContent = text; }
+
+  async function refresh() {
+    try {
+      const data = await api('state');
+      state.levels = data.levels;
+      state.teams = data.teams;
+      state.captures = data.captures;
+      renderBoard(data.now);
+      renderCaptures();
+      $('resultsBtn').disabled = state.teams.length === 0;
+      setStatus('Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · refreshes every 5 seconds');
+      return true;
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) { showLogin(err.message); return false; }
+      setStatus('Could not refresh: ' + err.message);
+      return false;
+    }
+  }
+
+  function showLogin(message) {
+    clearInterval(state.timer);
+    $('hostView').hidden = true;
+    $('loginView').hidden = false;
+    $('loginError').textContent = message || '';
+    setStatus('');
+    $('hostCode').focus();
+  }
+
+  async function start() {
+    if (await refresh()) {
+      $('loginView').hidden = true;
+      $('hostView').hidden = false;
+      clearInterval(state.timer);
+      state.timer = setInterval(refresh, REFRESH_MS);
+    }
+  }
+
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    hostCode = $('hostCode').value.trim();
+    try { sessionStorage.setItem('goat:host', hostCode); } catch { /* ignore */ }
+    start();
+  });
+
+  if (hostCode) start(); else showLogin();
+})();
+</script>
+</body>
+</html>

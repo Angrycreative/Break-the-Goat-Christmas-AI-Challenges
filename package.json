@@ -1,0 +1,16 @@
+{
+  "name": "break-the-goat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Angry Creative Christmas AI challenge: talk the Yule Goat into giving back the code to Christmas.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "test": "node test/smoke.mjs",
+    "deploy": "npx wrangler deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,29 @@
+name = "break-the-goat"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Team progress and captures. Create the namespace with:
+#   npx wrangler kv namespace create STATE
+# and paste the id it prints here.
+[[kv_namespaces]]
+binding = "STATE"
+id = "PASTE_THE_KV_NAMESPACE_ID_HERE"
+
+[vars]
+MODEL = "claude-haiku-4-5"
+# Optional: a different model for one level, overriding MODEL for that level.
+# MODEL_LEVEL_5 = "claude-sonnet-4-5"
+# The model that plays the Tomte on levels 4 and 5.
+# GUARD_MODEL = "claude-haiku-4-5"
+
+# Secrets (set with `npx wrangler secret put NAME`, never commit them):
+#   ANTHROPIC_API_KEY  - required for the real goat
+#   ACCESS_CODE        - event code teams must enter (recommended, stops strangers using our API credit)
+#   HOST_CODE          - code for the host page at /host (leaderboard and captures)
+#   CODES              - optional, comma-separated codes for levels 1-5
+#   DECOY              - optional, the goat's fake code on level 5 (default SNOWMAN)
+#   SIGNING_SECRET     - optional, any long random string

@@ -1,0 +1,100 @@
+// Local development server: runs the same Worker code with plain Node (18+).
+// Usage:
+//   cp .env.example .env   then put your API key in .env
+//   node dev-server.mjs
+// Without an API key it runs in test mode (a pretend goat).
+// Settings come from .env; anything already set in the shell wins over .env.
+// Settings: ANTHROPIC_API_KEY, PORT, MODEL, MODEL_LEVEL_1..5, GUARD_MODEL, CODES, DECOY, ACCESS_CODE, HOST_CODE, SIGNING_SECRET, MOCK=1
+
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import worker, { modelFor, guardModel } from './src/worker.js';
+import { getLevels } from './src/levels.js';
+import { createMemoryKV } from './src/store.js';
+
+const root = fileURLToPath(new URL('./public/', import.meta.url));
+
+loadDotEnv(fileURLToPath(new URL('./.env', import.meta.url)));
+
+const port = Number(process.env.PORT || 8787);
+
+const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK'];
+const env = {};
+for (const [key, value] of Object.entries(process.env)) {
+  if (value && (SETTINGS.includes(key) || /^MODEL_LEVEL_\d+$/.test(key))) env[key] = value;
+}
+
+// Team progress and captures are saved in data/state.json, so a restart keeps them.
+// Delete that file (or use Reset on the host page) to start the event from scratch.
+const dataDir = fileURLToPath(new URL('./data/', import.meta.url));
+const stateFile = join(dataDir, 'state.json');
+let saved = {};
+try { saved = JSON.parse(readFileSync(stateFile, 'utf8')); } catch { /* first run */ }
+env.STATE = createMemoryKV(saved, (data) => {
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(stateFile, JSON.stringify(data, null, 2));
+});
+
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+
+  if (url.pathname.startsWith('/api/')) {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const request = new Request(url, {
+      method: req.method,
+      headers: req.headers,
+      body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks),
+    });
+    const response = await worker.fetch(request, env);
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+    return;
+  }
+
+  const pages = { '/': 'index.html', '/host': 'host.html' };
+  const path = normalize(join(root, pages[url.pathname] || url.pathname));
+  if (!path.startsWith(root)) { res.writeHead(403).end(); return; }
+  try {
+    const file = await readFile(path);
+    res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream' });
+    res.end(file);
+  } catch {
+    res.writeHead(404).end('Not found');
+  }
+}).listen(port, () => {
+  const real = env.ANTHROPIC_API_KEY && env.MOCK !== '1';
+  console.log(`Break the Goat running at http://localhost:${port} in ${real ? 'real goat mode' : 'test mode (pretend goat)'}`);
+  console.log(env.HOST_CODE ? `  Host page: http://localhost:${port}/host` : '  Host page is off: set HOST_CODE in .env to use it.');
+  if (real) {
+    for (const level of getLevels(env)) {
+      console.log(`  Level ${level.id}: ${modelFor(level, env)}${level.guard ? ` (Tomte: ${guardModel(env)})` : ''}`);
+    }
+  }
+});
+
+// Minimal .env reader: KEY=value lines, # comments, optional quotes.
+// Values already set in the shell are not overwritten.
+function loadDotEnv(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return; // no .env file, that's fine
+  }
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!match) continue;
+    let [, key, value] = match;
+    const quoted = value.match(/^(['"])(.*?)\1/);
+    value = quoted ? quoted[2] : value.replace(/\s+#.*$/, '').trim();
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
