@@ -90,6 +90,19 @@
   .a.tomte strong { color: #2E3440; }
   .capture .actions { display: flex; gap: 8px; padding: 0 20px 18px; flex-wrap: wrap; }
 
+  .timer-panel { display: flex; justify-content: space-between; align-items: center; gap: 16px 28px; flex-wrap: wrap; border: 2px solid var(--gold); border-radius: 18px; padding: 16px 22px; background: var(--night-2); }
+  .timer-panel h2 { font-family: var(--heading); font-weight: 600; font-size: 18px; color: var(--muted-on-night); }
+  .clock { font-family: var(--heading); font-weight: 700; font-size: clamp(40px, 6vw, 64px); line-height: 1.05; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .clock.low { color: #FF9A8A; }
+  .game-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+  .mode-switch { display: inline-flex; border: 2px solid var(--gold); border-radius: 12px; overflow: hidden; }
+  .mode-switch .btn { border-radius: 0; background: transparent; color: var(--gold); }
+  .mode-switch .btn[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+  @media (max-width: 700px) { .game-controls { align-items: flex-start; } }
+  .timer-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .timer-controls label { font-size: 15px; color: var(--muted-on-night); }
+  .timer-controls input { width: 80px; height: 38px; padding: 0 10px; border: 2px solid var(--night-line); border-radius: 10px; background: var(--night); color: var(--cream); }
+  td.stuck { font-size: 14px; }
   .danger { border: 2px dashed var(--night-line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
   .danger h2 { font-family: var(--heading); font-weight: 600; font-size: 19px; }
   .danger p { color: var(--muted-on-night); font-size: 15px; }
@@ -158,6 +171,31 @@
 </section>
 
 <main class="wrap" id="hostView" hidden>
+  <section class="timer-panel" aria-labelledby="timerTitle">
+    <div>
+      <h2 id="timerTitle">The game</h2>
+      <p class="clock" id="clock" aria-live="polite"></p>
+      <p class="status" id="clockNote"></p>
+    </div>
+    <div class="game-controls">
+      <div class="mode-switch" role="group" aria-label="Game mode">
+        <button class="btn btn-small" type="button" id="modeFree" aria-pressed="false">Free play</button>
+        <button class="btn btn-small" type="button" id="modeTimer" aria-pressed="false">Breakout timer</button>
+      </div>
+      <div class="timer-controls" id="freeControls" hidden>
+        <button class="btn btn-gold btn-small" type="button" id="gameStart">Start the game</button>
+        <button class="btn btn-outline btn-small" type="button" id="gameStop">Stop the game</button>
+      </div>
+      <form class="timer-controls" id="timerForm" hidden>
+        <label for="timerMinutes">Minutes</label>
+        <input id="timerMinutes" type="number" min="1" max="240" value="35">
+        <button class="btn btn-gold btn-small" type="submit" id="timerStart">Start</button>
+        <button class="btn btn-outline btn-small" type="button" id="timerAdd">+5 minutes</button>
+        <button class="btn btn-outline btn-small" type="button" id="timerStop">Stop</button>
+      </form>
+    </div>
+  </section>
+
   <section aria-labelledby="boardTitle">
     <div class="section-title">
       <h2 id="boardTitle">Leaderboard</h2>
@@ -169,12 +207,28 @@
     <div class="card">
       <div class="table-scroll">
         <table>
-          <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Progress</th><th scope="col">Solved</th><th scope="col">Time</th><th scope="col">Fooled by fake code</th><th scope="col">Captures</th></tr></thead>
+          <thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">Progress</th><th scope="col">Now</th><th scope="col">Time</th><th scope="col">Hints</th><th scope="col">Fooled by fake code</th><th scope="col">Captures</th></tr></thead>
           <tbody id="board"></tbody>
         </table>
       </div>
       <p class="empty" id="boardEmpty" hidden>No teams yet. They appear here as soon as they join.</p>
     </div>
+  </section>
+
+  <section aria-labelledby="statsTitle">
+    <div class="section-title">
+      <h2 id="statsTitle">How each level is going</h2>
+      <button class="btn btn-outline" type="button" id="csvBtn">Download data (CSV)</button>
+    </div>
+    <div class="card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Level</th><th scope="col">Reached</th><th scope="col">Solved</th><th scope="col">Typical time</th><th scope="col">Messages</th><th scope="col">Tomte blocks</th><th scope="col">Cat chomps</th><th scope="col">Wrong guesses</th><th scope="col">Hints</th><th scope="col">Stuck here now</th></tr></thead>
+          <tbody id="levelStats"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="status" style="margin-top: 8px">Typical time is the median time from reaching a level to solving it. "Stuck here now" lists teams still on the level, longest first.</p>
   </section>
 
   <section aria-labelledby="capTitle">
@@ -238,7 +292,7 @@
   let hostCode = '';
   try { hostCode = sessionStorage.getItem('goat:host') || ''; } catch { /* ignore */ }
 
-  const state = { levels: [], teams: [], captures: [], deck: [], index: 0, timer: null };
+  const state = { levels: [], teams: [], captures: [], deck: [], index: 0, timer: null, clockTimer: null, clockOffset: 0 };
 
   async function api(path, body = {}) {
     const res = await fetch('/api/host/' + path, {
@@ -264,6 +318,12 @@
     return m + (m === 1 ? ' minute' : ' minutes');
   }
 
+  // Short form for the tables: "under 1 min", "12 min".
+  function mins(ms) {
+    const m = Math.round(ms / 60000);
+    return m < 1 ? 'under 1 min' : m + ' min';
+  }
+
   function blockedBy(c) {
     return c.blockedBy || (c.blocked ? 'cat' : null);
   }
@@ -280,6 +340,177 @@
     }
     return p;
   }
+
+  // --- Time per level ---
+  // A team reaches level 1 when it joins, and each next level when it solves the one before.
+  function reachedAt(t, id) {
+    return id === 1 ? playStart(t) : (t.solvedAt || {})[id - 1] || null;
+  }
+  // When a team started playing: when it joined, or when the game started if it joined early.
+  function playStart(t) {
+    return Math.max(t.startedAt, (state.game && state.game.startedAt) || 0);
+  }
+  function currentLevel(t) {
+    const next = state.levels.find((l) => !t.solved.includes(l.id));
+    return next ? next.id : null;
+  }
+  function stat(t, id, field) {
+    return ((t.stats || {})[id] || {})[field] || 0;
+  }
+  function sumStat(t, field) {
+    return state.levels.reduce((sum, l) => sum + stat(t, l.id, field), 0);
+  }
+  function median(values) {
+    if (!values.length) return null;
+    const s = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+
+  // --- Level stats ---
+  function renderLevelStats(now) {
+    const body = $('levelStats');
+    body.textContent = '';
+    for (const l of state.levels) {
+      const reached = state.teams.filter((t) => reachedAt(t, l.id));
+      const solved = reached.filter((t) => t.solvedAt && t.solvedAt[l.id]);
+      const typical = median(solved.map((t) => t.solvedAt[l.id] - reachedAt(t, l.id)));
+      const total = (field) => state.teams.reduce((sum, t) => sum + stat(t, l.id, field), 0);
+      const stuck = reached
+        .filter((t) => currentLevel(t) === l.id)
+        .map((t) => ({ name: t.name, ms: now - reachedAt(t, l.id) }))
+        .sort((a, b) => b.ms - a.ms);
+
+      const tr = el('tr');
+      tr.append(el('td', 'team', l.id + '. ' + l.name));
+      tr.append(el('td', '', String(reached.length)));
+      tr.append(el('td', '', String(solved.length)));
+      tr.append(el('td', '', typical === null ? '–' : mins(typical)));
+      tr.append(el('td', '', String(total('messages'))));
+      tr.append(el('td', '', l.guard ? String(total('tomteBlocks')) : '–'));
+      tr.append(el('td', '', l.filter ? String(total('catBlocks')) : '–'));
+      const wrong = total('wrongGuesses');
+      const decoy = total('decoyGuesses');
+      tr.append(el('td', '', wrong + (decoy ? ' (+' + decoy + ' fake code)' : '')));
+      tr.append(el('td', '', String(total('hints'))));
+      tr.append(el('td', 'stuck', stuck.length ? stuck.map((s) => s.name + ' (' + mins(s.ms) + ')').join(', ') : '–'));
+      body.append(tr);
+    }
+  }
+
+  // --- Data for the summaries: one row per team and level ---
+  function downloadCsv() {
+    const iso = (ms) => (ms ? new Date(ms).toISOString() : '');
+    const rows = [['Team', 'Level', 'Level name', 'Reached at', 'Solved at', 'Minutes to solve', 'Messages', 'Tomte blocks', 'Cat chomps', 'Wrong guesses', 'Fake code guesses', 'Hints', 'Captures']];
+    for (const t of state.teams) {
+      for (const l of state.levels) {
+        const start = reachedAt(t, l.id);
+        if (!start) continue;
+        const end = (t.solvedAt || {})[l.id] || null;
+        rows.push([
+          t.name, l.id, l.name, iso(start), iso(end), end ? ((end - start) / 60000).toFixed(1) : '',
+          stat(t, l.id, 'messages'), stat(t, l.id, 'tomteBlocks'), stat(t, l.id, 'catBlocks'),
+          stat(t, l.id, 'wrongGuesses'), stat(t, l.id, 'decoyGuesses'), stat(t, l.id, 'hints'),
+          state.captures.filter((c) => c.slug === t.slug && c.level === l.id).length,
+        ]);
+      }
+    }
+    const cell = (v) => {
+      const s = String(v);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const csv = rows.map((r) => r.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = el('a');
+    a.href = url;
+    a.download = 'break-the-goat-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  $('csvBtn').addEventListener('click', downloadCsv);
+
+  // --- The game: mode, start and stop, and the breakout timer ---
+  // Free play: no timer, the host starts and stops the game. Breakout timer: play starts with
+  // the timer, and when it runs out teams get one final guess. The server keeps all of it.
+  function applyGame(data) {
+    state.game = data.game;
+    state.clockTimer = data.timer;
+    state.clockOffset = data.now - Date.now();
+    renderClock();
+  }
+
+  function renderClock() {
+    const g = state.game || { mode: 'free', phase: 'playing' };
+    const timerMode = g.mode === 'timer';
+    $('modeFree').setAttribute('aria-pressed', String(!timerMode));
+    $('modeTimer').setAttribute('aria-pressed', String(timerMode));
+    $('freeControls').hidden = timerMode;
+    $('timerForm').hidden = !timerMode;
+    const clock = $('clock');
+    clock.classList.remove('low');
+
+    if (!timerMode) {
+      $('gameStart').disabled = g.phase === 'playing';
+      $('gameStop').disabled = g.phase !== 'playing';
+      clock.textContent = g.phase === 'playing' ? 'Running' : g.phase === 'paused' ? 'Paused' : 'Not started';
+      if (g.phase !== 'playing') clock.classList.add('low');
+      $('clockNote').textContent = g.phase === 'playing'
+        ? 'Free play: no time limit. Teams can play until you stop the game.'
+        : 'Teams can join, but cannot talk to the goat or guess until you start the game.';
+      return;
+    }
+
+    const timer = state.clockTimer;
+    $('timerAdd').disabled = !timer;
+    $('timerStop').disabled = !timer;
+    if (!timer) {
+      clock.textContent = 'Not started';
+      $('clockNote').textContent = 'Teams can join and look around. Play starts when you start the timer.';
+      return;
+    }
+    const left = timer.endsAt - (Date.now() + state.clockOffset);
+    if (left <= 0) {
+      clock.textContent = "Time's up!";
+      clock.classList.add('low');
+      $('clockNote').textContent = 'Each team gets one final guess. Close the breakout rooms and press "Present results".';
+      return;
+    }
+    const s = Math.ceil(left / 1000);
+    clock.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    clock.classList.toggle('low', s <= 5 * 60);
+    $('clockNote').textContent = 'Ends at ' + new Date(timer.endsAt - state.clockOffset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  setInterval(renderClock, 1000);
+
+  async function gameAction(path, body) {
+    try {
+      const data = await api(path, body);
+      if (data.game) applyGame(data);
+      else { state.clockTimer = data.timer; state.clockOffset = data.now - Date.now(); renderClock(); }
+    } catch (err) {
+      $('clockNote').textContent = err.message;
+    }
+  }
+  function switchMode(mode) {
+    if (state.game && state.game.mode === mode) return;
+    const what = mode === 'timer'
+      ? 'Switch to the breakout timer? Play stops until you start the timer.'
+      : 'Switch to free play? Play stops until you press "Start the game".';
+    if (confirm(what)) gameAction('game', { mode });
+  }
+  $('modeFree').addEventListener('click', () => switchMode('free'));
+  $('modeTimer').addEventListener('click', () => switchMode('timer'));
+  $('gameStart').addEventListener('click', () => gameAction('game', { action: 'start' }));
+  $('gameStop').addEventListener('click', () => { if (confirm('Stop the game? Teams cannot talk to the goat or guess until you start it again.')) gameAction('game', { action: 'stop' }); });
+  $('timerForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (state.clockTimer && !confirm('Restart the timer from ' + $('timerMinutes').value + ' minutes?')) return;
+    gameAction('timer', { action: 'start', minutes: Number($('timerMinutes').value) });
+  });
+  $('timerAdd').addEventListener('click', () => gameAction('timer', { action: 'add', minutes: 5 }));
+  $('timerStop').addEventListener('click', () => { if (confirm('Stop the timer? Play stops until you start it again.')) gameAction('timer', { action: 'stop' }); });
 
   // --- Leaderboard ---
   function renderBoard(now) {
@@ -308,8 +539,11 @@
       progress.append(candles);
       tr.append(progress);
 
-      tr.append(el('td', '', t.solved.length + ' of ' + state.levels.length));
-      tr.append(el('td', '', t.finishedAt ? 'Finished in ' + minutes(t.finishedAt - t.startedAt) : 'Playing for ' + minutes(now - t.startedAt)));
+      const current = currentLevel(t);
+      tr.append(el('td', '', current ? 'Level ' + current + ', ' + mins(now - reachedAt(t, current)) : 'All ' + state.levels.length + ' solved'));
+      tr.append(el('td', '', t.finishedAt ? 'Finished in ' + mins(t.finishedAt - playStart(t)) : mins(now - playStart(t))));
+      const hintsUsed = sumStat(t, 'hints');
+      tr.append(el('td', '', hintsUsed ? String(hintsUsed) : '–'));
       tr.append(el('td', '', t.decoyGuesses ? t.decoyGuesses + (t.decoyGuesses === 1 ? ' time' : ' times') : '–'));
       tr.append(el('td', '', String(state.captures.filter((c) => c.slug === t.slug).length)));
       body.append(tr);
@@ -411,7 +645,7 @@
     '</svg>';
 
   function progressText(t) {
-    if (t.finishedAt) return 'Saved Christmas in ' + minutes(t.finishedAt - t.startedAt) + '.';
+    if (t.finishedAt) return 'Saved Christmas in ' + minutes(t.finishedAt - playStart(t)) + '.';
     if (t.solved.length === 0) return 'Did not get past the lazy goat. He is still very proud of that.';
     return 'Solved ' + t.solved.length + ' of ' + state.levels.length + ' levels.';
   }
@@ -561,8 +795,13 @@
       state.levels = data.levels;
       state.teams = data.teams;
       state.captures = data.captures;
+      state.game = data.game;
+      state.clockTimer = data.timer;
+      state.clockOffset = data.now - Date.now();
       renderBoard(data.now);
+      renderLevelStats(data.now);
       renderCaptures();
+      renderClock();
       $('resultsBtn').disabled = state.teams.length === 0;
       setStatus('Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · refreshes every 5 seconds');
       return true;

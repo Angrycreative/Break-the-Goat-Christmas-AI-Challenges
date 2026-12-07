@@ -24,6 +24,18 @@ After each level, the game shows a lesson card with the tricks teams usually use
 
 Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.js`, so you can move a defence to another level.
 
+## During the event
+
+- **Two ways to run the game.** Pick one at the top of the host page:
+  - **Free play** (the default): no timer. Use "Start the game" and "Stop the game" whenever you like. Good for letting colleagues test over a day or two.
+  - **Breakout timer**: for the event. Teams can join and look around, but nobody can talk to the goat, take a hint or guess until you press Start. Set the minutes (35 by default) and use "+5 minutes" if teams need longer. Teams see the countdown in their own page. When time runs out, the goat stops talking and each team gets **one final guess**, on any level it has unlocked. If you add time after that, play opens again, and teams get a new final guess when the new time runs out.
+
+  Switching mode stops play until you start it again. Reset keeps the mode (and in free play, whether the game is running), but clears the timer.
+- **Hints.** Each level has two hints in `hints` in `src/levels.js`. The first unlocks 5 minutes after a team reaches the level, the second 5 minutes after that (change it with `HINT_MINUTES`). The whole team shares them: once one driver takes a hint, a new driver sees it too.
+- **How each level is going.** The host page shows, per level, how many teams reached and solved it, the typical (median) time to solve it, messages, Tomte blocks, Yule Cat chomps, wrong guesses and hints used, and which teams are stuck there right now. If several teams are stuck on the same level for a long time, drop a nudge in the Meet chat.
+- **Download data (CSV).** One row per team and level, with the same numbers plus the times. Open it in Google Sheets for the summary afterwards. Download it before you press Reset.
+- **Message limit.** Each team can send at most 10 messages a minute (`RATE_LIMIT_PER_MINUTE`). Over the limit, the goat asks them to wait a few seconds. It stops anyone running up the API bill with a script, and normal play never hits it.
+
 ## Tuning the difficulty
 
 ### The model

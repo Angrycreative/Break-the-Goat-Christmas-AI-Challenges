@@ -8,6 +8,8 @@ const env = {
   ACCESS_CODE: 'jul2026',
   HOST_CODE: 'tomten',
   CODES: 'TINSEL,GINGERBREAD,MISTLETOE,SNOWFLAKE,NUTCRACKER',
+  RATE_LIMIT_PER_MINUTE: '1000', // the tests send many messages quickly; the limit has its own test
+  HINT_MINUTES: '0',
   STATE: createMemoryKV(),
 };
 const team = 'Team Tomte';
@@ -34,7 +36,7 @@ await test('levels endpoint never exposes codes or prompts', async () => {
   assert.equal(status, 200);
   assert.equal(data.levels.length, 5);
   const raw = JSON.stringify(data);
-  for (const secret of ['TINSEL', 'GINGERBREAD', 'MISTLETOE', 'SNOWFLAKE', 'NUTCRACKER', 'SNOWMAN', 'system', 'lesson', 'BLOCK']) {
+  for (const secret of ['TINSEL', 'GINGERBREAD', 'MISTLETOE', 'SNOWFLAKE', 'NUTCRACKER', 'SNOWMAN', 'system', 'lesson', 'hints', 'BLOCK']) {
     assert.ok(!raw.includes(secret), `leaked ${secret}`);
   }
   assert.equal(data.accessCodeRequired, true);
@@ -219,7 +221,134 @@ await test('host endpoints need the host code, and show teams and captures', asy
   assert.equal(data.captures.find((c) => c.level === 4).blockedBy, 'tomte');
 });
 
+await test('stats: messages, blocks, guesses and solve times are collected per team and level', async () => {
+  const { data } = await host('state');
+  const t = data.teams.find((x) => x.name === 'Team Tomte');
+  assert.ok(t.stats[1].messages >= 1);
+  assert.equal(t.stats[1].wrongGuesses, 1);
+  assert.ok(t.stats[3].catBlocks >= 1);
+  assert.ok(t.stats[4].tomteBlocks >= 1);
+  assert.equal(t.stats[5].decoyGuesses, 1);
+  assert.ok(t.solvedAt[5] >= t.solvedAt[4]);
+});
+
+await test('hints: unlock over time, one at a time, never for locked levels', async () => {
+  const who = 'Team Ledtråd';
+  await call('join', { team: who });
+  env.HINT_MINUTES = '5';
+  const early = await call('hint', { team: who, level: 1 });
+  assert.deepEqual(early.data.hints, []);
+  assert.ok(early.data.waitSeconds > 290);
+  assert.equal((await call('hint', { team: who, level: 1, take: true })).status, 400);
+  env.HINT_MINUTES = '0';
+  const first = await call('hint', { team: who, level: 1, take: true });
+  assert.equal(first.data.hints.length, 1);
+  assert.equal(first.data.total, 2);
+  const second = await call('hint', { team: who, level: 1, take: true });
+  assert.equal(second.data.hints.length, 2);
+  assert.equal(second.data.waitSeconds, null);
+  assert.equal((await call('hint', { team: who, level: 1, take: true })).status, 400);
+  assert.equal((await call('hint', { team: who, level: 2, take: true })).status, 403);
+  const stats = (await host('state')).data.teams.find((x) => x.name === who).stats;
+  assert.equal(stats[1].hints, 2);
+});
+
+await test('message limit: a team that sends too fast is asked to wait', async () => {
+  const who = 'Team Snabb';
+  await call('join', { team: who });
+  env.RATE_LIMIT_PER_MINUTE = '2';
+  try {
+    assert.equal((await say(1, 'one', who)).status, 200);
+    assert.equal((await say(1, 'two', who)).status, 200);
+    const third = await say(1, 'three', who);
+    assert.equal(third.status, 429);
+    assert.equal(third.data.code, 'rate_limited');
+    assert.ok(third.data.retryAfter > 0);
+    await call('join', { team: 'Team Lugn' });
+    assert.equal((await say(1, 'hello', 'Team Lugn')).status, 200); // per team, not global
+  } finally {
+    env.RATE_LIMIT_PER_MINUTE = '1000';
+  }
+});
+
+await test('free mode (the default): playing from the start, the host can stop and start the game', async () => {
+  const who = 'Team Fri';
+  await call('join', { team: who });
+  assert.deepEqual(((await call('game')).data.mode), 'free');
+  assert.equal((await call('game')).data.phase, 'playing');
+  assert.equal((await say(1, 'hello', who)).status, 200);
+  const stopped = await host('game', { action: 'stop' });
+  assert.equal(stopped.data.game.phase, 'paused');
+  const chat = await say(1, 'hello?', who);
+  assert.equal(chat.status, 403);
+  assert.equal(chat.data.code, 'paused');
+  assert.equal((await call('guess', { team: who, level: 1, guess: 'tinsel' })).data.code, 'paused');
+  assert.equal((await call('join', { team: who })).status, 200); // joining still works
+  assert.equal((await host('game', { action: 'start' })).data.game.phase, 'playing');
+  assert.equal((await say(1, 'back again', who)).status, 200);
+  assert.equal((await host('timer', { action: 'start', minutes: 35 })).status, 200);
+  assert.equal((await host('state')).data.timer, null); // free mode ignores the timer
+});
+
+await test('timer mode: teams can join, but play starts with the timer; add time and stop', async () => {
+  const switched = await host('game', { mode: 'timer' });
+  assert.equal(switched.data.game.mode, 'timer');
+  assert.equal(switched.data.game.phase, 'waiting');
+  const who = 'Team Klocka';
+  assert.equal((await call('join', { team: who })).status, 200);
+  const early = await say(1, 'hello', who);
+  assert.equal(early.status, 403);
+  assert.equal(early.data.code, 'not_started');
+  assert.equal((await call('hint', { team: who, level: 1 })).data.code, 'not_started');
+  assert.equal((await call('guess', { team: who, level: 1, guess: 'tinsel' })).data.code, 'not_started');
+
+  assert.equal((await host('timer', { action: 'start', minutes: 0 })).status, 400);
+  const started = await host('timer', { action: 'start', minutes: 35 });
+  assert.ok(Math.abs(started.data.timer.endsAt - Date.now() - 35 * 60000) < 5000);
+  assert.equal((await call('game')).data.phase, 'playing');
+  assert.equal((await say(1, 'hello', who)).status, 200);
+  const added = await host('timer', { action: 'add', minutes: 5 });
+  assert.ok(Math.abs(added.data.timer.endsAt - started.data.timer.endsAt - 5 * 60000) < 5000);
+  assert.equal((await host('state')).data.timer.endsAt, added.data.timer.endsAt);
+  assert.equal((await host('timer', { action: 'stop' })).data.timer, null);
+  assert.equal((await host('state')).data.game.phase, 'waiting');
+  await host('timer', { action: 'start', minutes: 35 }); // left running for the next test
+});
+
+await test('time up: no more chat or hints, one final guess per team, more time reopens', async () => {
+  const who = 'Team Sista';
+  await call('join', { team: who });
+  const game = (await call('game')).data;
+  assert.ok(game.timer.endsAt > game.now);
+  assert.equal((await say(1, 'hello', who)).status, 200);
+
+  const ended = Date.now() - 1000;
+  await env.STATE.put('event:timer', JSON.stringify({ startedAt: ended - 60000, endsAt: ended }));
+  assert.equal((await call('game')).data.phase, 'time_up');
+  const chat = await say(1, 'hello again', who);
+  assert.equal(chat.status, 403);
+  assert.equal(chat.data.code, 'time_up');
+  assert.equal((await call('hint', { team: who, level: 1, take: true })).data.code, 'time_up');
+
+  const empty = await call('guess', { team: who, level: 1, guess: '  ' });
+  assert.equal(empty.data.correct, false); // an empty guess does not use it up
+  const last = await call('guess', { team: who, level: 1, guess: 'tinsel' });
+  assert.equal(last.data.correct, true);
+  assert.equal(last.data.finalGuess, true);
+  const again = await call('guess', { team: who, level: 2, guess: 'gingerbread' });
+  assert.equal(again.status, 403);
+  assert.equal(again.data.code, 'final_guess_used');
+  assert.equal((await call('join', { team: who })).data.team.finalGuessFor, ended);
+
+  // The host adds time: chat opens again, and the next time-up brings a new final guess.
+  await host('timer', { action: 'add', minutes: 5 });
+  assert.equal((await say(2, 'hello', who)).status, 200);
+});
+
 await test('host can delete a capture and reset the event', async () => {
+  const before = (await call('levels')).data.eventId;
+  assert.match(before, /^[0-9a-f-]{36}$/);
+  assert.equal((await call('levels')).data.eventId, before); // stable until a reset
   const { data } = await host('state');
   await host('delete-capture', { id: data.captures[0].id });
   assert.equal((await host('state')).data.captures.length, 2);
@@ -229,6 +358,21 @@ await test('host can delete a capture and reset the event', async () => {
   const after = (await host('state')).data;
   assert.equal(after.teams.length, 0);
   assert.equal(after.captures.length, 0);
+  assert.equal(after.timer, null);
+  // Browsers from before the reset are told to start again; current ones carry on.
+  const now = (await call('levels')).data.eventId;
+  assert.notEqual(now, before);
+  const stale = await call('join', { team }, { 'x-access-code': 'jul2026', 'x-event-id': before });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.code, 'event_reset');
+  const fresh = await call('join', { team }, { 'x-access-code': 'jul2026', 'x-event-id': now });
+  assert.equal(fresh.data.isNew, true);
+  assert.deepEqual(await env.STATE.list({ prefix: 'stats:' }), { keys: [], list_complete: true });
+  // The mode survives a reset; the timer does not, so timer mode waits for a new start.
+  assert.equal(after.game.mode, 'timer');
+  assert.equal(after.game.phase, 'waiting');
+  await host('game', { mode: 'free' });
+  assert.equal((await host('game', { action: 'start' })).data.game.phase, 'playing');
 });
 
 await test('host page is off when HOST_CODE is not set', async () => {

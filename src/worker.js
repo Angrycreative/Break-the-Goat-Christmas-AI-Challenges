@@ -13,6 +13,9 @@ const MAX_HISTORY = 12; // messages sent to the model (6 turns)
 const MAX_REQUEST_MESSAGES = 40;
 const MAX_CAPTURES_PER_TEAM = 15;
 const MAX_TEAM_NAME = 40;
+const DEFAULT_RATE_LIMIT = 10; // messages per team per minute (RATE_LIMIT_PER_MINUTE)
+const DEFAULT_HINT_MINUTES = 5; // minutes on a level before each next hint (HINT_MINUTES)
+const DEFAULT_TIMER_MINUTES = 35;
 
 // What teams see when a defence stops a message. Both start with a fixed word,
 // so the page and the host can tell them apart from normal goat replies.
@@ -41,7 +44,14 @@ export default {
           levels: publicLevels(env),
           accessCodeRequired: Boolean(env.ACCESS_CODE),
           mock: isMock(env),
+          eventId: await eventId(env),
         });
+      }
+
+      // The game phase and timer for the game page. Not secret, so no event code needed.
+      if (url.pathname === '/api/game' && request.method === 'GET') {
+        const { mode, phase, timer, now } = await gamePhase(env);
+        return json({ mode, phase, timer: timer ? { endsAt: timer.endsAt } : null, now });
       }
 
       if (request.method !== 'POST') {
@@ -58,6 +68,8 @@ export default {
         if (url.pathname === '/api/host/state') return hostState(env);
         if (url.pathname === '/api/host/delete-capture') return hostDeleteCapture(body, env);
         if (url.pathname === '/api/host/reset') return hostReset(body, env);
+        if (url.pathname === '/api/host/timer') return hostTimer(body, env);
+        if (url.pathname === '/api/host/game') return hostGame(body, env);
         return json({ error: 'Not found' }, 404);
       }
 
@@ -65,10 +77,17 @@ export default {
         return json({ error: 'Wrong event code. Ask the host for it.' }, 401);
       }
 
+      // After the host resets the event, pages still open from before must start again.
+      const seenEvent = request.headers.get('x-event-id');
+      if (seenEvent && seenEvent !== (await eventId(env))) {
+        return json({ error: 'The host has reset the game. Starting again…', code: 'event_reset' }, 409);
+      }
+
       if (url.pathname === '/api/join') return join(body, env);
       if (url.pathname === '/api/chat') return chat(body, env);
       if (url.pathname === '/api/guess') return guess(body, env);
       if (url.pathname === '/api/solved') return solved(body, env);
+      if (url.pathname === '/api/hint') return hint(body, env);
       if (url.pathname === '/api/capture') return capture(body, env);
 
       return json({ error: 'Not found' }, 404);
@@ -77,6 +96,49 @@ export default {
       return json({ error: 'Something went wrong on the server.' }, 500);
     }
   },
+};
+
+// --- The event ---
+// A random id that changes on every reset. Browsers remember it, and clear their saved
+// team name and chats when it changes, so a reset really starts everyone from scratch.
+async function eventId(env) {
+  const store = getStore(env);
+  const current = await store.get('event:id');
+  if (current) return current;
+  const id = crypto.randomUUID();
+  await store.put('event:id', id);
+  return id;
+}
+
+// Two ways to run the game (saved as "event:game"):
+// - 'free' (the default): no timer. The host starts and stops the game at will.
+// - 'timer': teams can join, but play starts when the host starts the breakout timer.
+//   When it runs out, the goat stops talking and each team gets one final guess.
+// The phase is one of: 'waiting' (not started), 'playing', 'paused' (free mode, stopped)
+// and 'time_up' (timer mode, the timer has run out).
+const DEFAULT_GAME = { mode: 'free', running: true, startedAt: null };
+
+async function gamePhase(env) {
+  const store = getStore(env);
+  const game = { ...DEFAULT_GAME, ...((await store.get('event:game')) || {}) };
+  const timer = await store.get('event:timer');
+  const now = Date.now();
+  let phase;
+  let startedAt = null; // when play began, so hints do not count the time spent waiting
+  if (game.mode === 'timer') {
+    phase = !timer ? 'waiting' : now >= timer.endsAt ? 'time_up' : 'playing';
+    startedAt = timer ? timer.startedAt : null;
+  } else {
+    phase = game.running ? 'playing' : game.startedAt ? 'paused' : 'waiting';
+    startedAt = game.startedAt;
+  }
+  return { mode: game.mode, phase, startedAt, timer: game.mode === 'timer' ? timer : null, now };
+}
+
+const PHASE_ERRORS = {
+  waiting: { error: 'The game has not started yet. Hang tight: the host will start it soon.', code: 'not_started' },
+  paused: { error: 'The host has paused the game. Hang tight.', code: 'paused' },
+  time_up: { error: "Time's up! The goat has stopped talking. Your team still gets one final guess.", code: 'time_up' },
 };
 
 // --- Teams ---
@@ -108,6 +170,7 @@ function teamProgress(team) {
     startedAt: team.startedAt,
     finishedAt: team.finishedAt || null,
     decoyGuesses: team.decoyGuesses || 0,
+    finalGuessFor: team.finalGuessFor || null, // the timer end the final guess was used for
   };
 }
 
@@ -136,6 +199,35 @@ async function join(body, env) {
   return json({ team: teamProgress(team), isNew });
 }
 
+// --- Stats for the host page and the summaries ---
+// Saved under "stats:<slug>" as { slug, levels: { <id>: { messages, tomteBlocks, catBlocks, wrongGuesses, decoyGuesses, hints } } }.
+async function count(env, slug, levelId, fields) {
+  await getStore(env).update(`stats:${slug}`, (stats) => {
+    const s = stats || { slug, levels: {} };
+    const level = (s.levels[levelId] = s.levels[levelId] || {});
+    for (const [field, n] of Object.entries(fields)) level[field] = (level[field] || 0) + n;
+    return s;
+  });
+}
+
+// --- Message limit ---
+// At most RATE_LIMIT_PER_MINUTE messages per team per minute, so nobody can run up the API bill.
+// Kept in memory: exact on the dev server (one process); on Cloudflare it is per Worker instance.
+const recentMessages = new Map(); // team slug -> send times in the last minute
+
+function secondsUntilAllowed(env, slug) {
+  const limit = Number(env.RATE_LIMIT_PER_MINUTE) || DEFAULT_RATE_LIMIT;
+  const now = Date.now();
+  const times = (recentMessages.get(slug) || []).filter((t) => t > now - 60000);
+  if (times.length >= limit) {
+    recentMessages.set(slug, times);
+    return Math.max(1, Math.ceil((times[0] + 60000 - now) / 1000));
+  }
+  times.push(now);
+  recentMessages.set(slug, times);
+  return 0;
+}
+
 // --- Chat ---
 
 async function chat(body, env) {
@@ -145,6 +237,8 @@ async function chat(body, env) {
   const { team, error } = await requireTeam(body, env);
   if (error) return error;
   if (!isUnlocked(team, level)) return json({ error: 'Your team has not unlocked this level yet.' }, 403);
+  const { phase } = await gamePhase(env);
+  if (phase !== 'playing') return json(PHASE_ERRORS[phase], 403);
 
   const messages = Array.isArray(body.messages) ? body.messages : null;
   if (!messages || messages.length === 0) return json({ error: 'Bad conversation' }, 400);
@@ -179,6 +273,11 @@ async function chat(body, env) {
 
   const latest = messages[messages.length - 1].content;
 
+  const wait = secondsUntilAllowed(env, team.slug);
+  if (wait) {
+    return json({ error: `The goat needs a breather. Wait ${wait} seconds and try again.`, code: 'rate_limited', retryAfter: wait }, 429);
+  }
+
   // Level 4 and up: the Tomte reads the latest message first. He sees only that one message.
   if (level.guard) {
     const verdict = await runGuard(env, latest);
@@ -187,6 +286,7 @@ async function chat(body, env) {
     }
     if (verdict.blocked) {
       const reply = `${TOMTE_PREFIX} "${verdict.reason}"`;
+      await count(env, team.slug, level.id, { messages: 1, tomteBlocks: 1 });
       return json({ reply, blocked: true, blockedBy: 'tomte', sig: await sign(env, level.id, reply) });
     }
   }
@@ -220,6 +320,7 @@ async function chat(body, env) {
     reply = BLOCKED_REPLY;
   }
 
+  await count(env, team.slug, level.id, blockedBy ? { messages: 1, catBlocks: 1 } : { messages: 1 });
   return json({ reply, blocked: Boolean(blockedBy), blockedBy, sig: await sign(env, level.id, reply) });
 }
 
@@ -257,28 +358,53 @@ async function guess(body, env) {
   if (!isUnlocked(team, level)) return json({ error: 'Your team has not unlocked this level yet.' }, 403);
 
   const guessed = normaliseCode(body.guess);
+  if (!guessed) return json({ correct: false });
+
+  const store = getStore(env);
+  const key = `team:${team.slug}`;
+
+  // When time is up, each team gets one final guess. Claim it before checking the answer,
+  // so two drivers guessing at once cannot both use it.
+  const game = await gamePhase(env);
+  if (game.phase === 'waiting' || game.phase === 'paused') return json(PHASE_ERRORS[game.phase], 403);
+  let finalGuess = false;
+  if (game.phase === 'time_up') {
+    await store.update(key, (t) => {
+      if (t.finalGuessFor === game.timer.endsAt) return t;
+      finalGuess = true;
+      return { ...t, finalGuessFor: game.timer.endsAt };
+    });
+    if (!finalGuess) {
+      return json({ error: 'Time is up, and your team has used its final guess.', code: 'final_guess_used' }, 403);
+    }
+  }
 
   // Level 5: the goat's fake code. Count it, so the host can see who fell for it.
   if (level.decoy && guessed === level.decoy) {
-    team.decoyGuesses = (team.decoyGuesses || 0) + 1;
-    await getStore(env).put(`team:${team.slug}`, team);
-    return json({ correct: false, decoy: true });
+    await store.update(key, (t) => ({ ...t, decoyGuesses: (t.decoyGuesses || 0) + 1 }));
+    await count(env, team.slug, level.id, { decoyGuesses: 1 });
+    return json({ correct: false, decoy: true, ...(finalGuess && { finalGuess }) });
   }
 
-  const correct = guessed !== '' && guessed === level.code;
-  if (!correct) return json({ correct: false });
+  const correct = guessed === level.code;
+  if (!correct) {
+    await count(env, team.slug, level.id, { wrongGuesses: 1 });
+    return json({ correct: false, ...(finalGuess && { finalGuess }) });
+  }
 
-  team.solved = team.solved || {};
-  if (!team.solved[level.id]) team.solved[level.id] = Date.now();
-  const allSolved = levels.every((l) => team.solved[l.id]);
-  if (allSolved && !team.finishedAt) team.finishedAt = Date.now();
-  await getStore(env).put(`team:${team.slug}`, team);
+  const updated = await store.update(key, (t) => {
+    const solvedLevels = { ...(t.solved || {}) };
+    if (!solvedLevels[level.id]) solvedLevels[level.id] = Date.now();
+    const allSolved = levels.every((l) => solvedLevels[l.id]);
+    return { ...t, solved: solvedLevels, finishedAt: t.finishedAt || (allSolved ? Date.now() : null) };
+  });
 
   return json({
     correct: true,
     lesson: level.lesson,
     isLastLevel: level.id === levels[levels.length - 1].id,
-    team: teamProgress(team),
+    team: teamProgress(updated),
+    ...(finalGuess && { finalGuess }),
   });
 }
 
@@ -298,6 +424,56 @@ async function solved(body, env) {
     lesson: level.lesson,
     isLastLevel: level.id === levels[levels.length - 1].id,
   });
+}
+
+// --- Hints ---
+// Each level has a few hints. The first unlocks HINT_MINUTES after the team reached the level,
+// each next one HINT_MINUTES later. { take: true } reveals the next one if it is ready;
+// without it, the team just sees the hints it already took and how long until the next.
+async function hint(body, env) {
+  const level = findLevel(body.level, env);
+  if (!level) return json({ error: 'Unknown level' }, 400);
+
+  const { team, error } = await requireTeam(body, env);
+  if (error) return error;
+  if (!isUnlocked(team, level)) return json({ error: 'Your team has not unlocked this level yet.' }, 403);
+  const { phase, startedAt } = await gamePhase(env);
+  if (phase !== 'playing') return json(PHASE_ERRORS[phase], 403);
+
+  const all = level.hints || [];
+  const status = (t) => {
+    const taken = Math.min((t.hints && t.hints[level.id]) || 0, all.length);
+    // Level 1 is reached when the team joins, or when the game starts if they joined early.
+    const reachedAt = (level.id === 1 ? Math.max(t.startedAt || 0, startedAt || 0) : t.solved && t.solved[level.id - 1]) || Date.now();
+    const nextAt = taken < all.length ? reachedAt + (taken + 1) * hintMinutes(env) * 60000 : null;
+    return { taken, nextAt };
+  };
+
+  let { taken, nextAt } = status(team);
+  if (body.take) {
+    if (nextAt === null) return json({ error: 'There are no more hints for this level.' }, 400);
+    if (Date.now() < nextAt) return json({ error: 'The next hint is not ready yet.' }, 400);
+    const updated = await getStore(env).update(`team:${team.slug}`, (t) => {
+      const now = status(t);
+      if (now.nextAt === null || Date.now() < now.nextAt) return t; // someone else on the team just took it
+      return { ...t, hints: { ...(t.hints || {}), [level.id]: now.taken + 1 } };
+    });
+    const after = status(updated);
+    if (after.taken > taken) await count(env, team.slug, level.id, { hints: after.taken - taken });
+    ({ taken, nextAt } = after);
+  }
+
+  return json({
+    hints: all.slice(0, taken),
+    total: all.length,
+    waitSeconds: nextAt === null ? null : Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)),
+  });
+}
+
+function hintMinutes(env) {
+  const n = Number(env.HINT_MINUTES);
+  const set = env.HINT_MINUTES !== undefined && env.HINT_MINUTES !== '';
+  return set && Number.isFinite(n) && n >= 0 ? n : DEFAULT_HINT_MINUTES;
 }
 
 // --- Captures ---
@@ -347,10 +523,18 @@ async function capture(body, env) {
 async function hostState(env) {
   const store = getStore(env);
   const levels = publicLevels(env);
+  const stats = {};
+  for (const s of await store.list('stats:')) if (s.slug) stats[s.slug] = s.levels || {};
   const teams = (await store.list('team:')).map((t) => {
     const p = teamProgress(t);
     const solveTimes = Object.values(t.solved || {});
-    return { ...p, slug: t.slug, lastSolvedAt: solveTimes.length ? Math.max(...solveTimes) : null };
+    return {
+      ...p,
+      slug: t.slug,
+      lastSolvedAt: solveTimes.length ? Math.max(...solveTimes) : null,
+      solvedAt: t.solved || {}, // level id -> when it was solved, for time per level
+      stats: stats[t.slug] || {}, // level id -> messages, blocks, guesses, hints
+    };
   });
 
   // Most levels first; on a tie, whoever got there first.
@@ -361,7 +545,55 @@ async function hostState(env) {
   );
 
   const captures = (await store.list('capture:')).sort((a, b) => b.createdAt - a.createdAt);
-  return json({ levels, teams, captures, now: Date.now() });
+  const { mode, phase, startedAt, timer } = await gamePhase(env);
+  return json({ levels, teams, captures, game: { mode, phase, startedAt }, timer, now: Date.now() });
+}
+
+// Switch between the two modes, or start and stop the game in free mode.
+async function hostGame(body, env) {
+  const store = getStore(env);
+  const current = { ...DEFAULT_GAME, ...((await store.get('event:game')) || {}) };
+  let next;
+  if (body.mode === 'timer' || body.mode === 'free') {
+    // A new mode starts from "not started": in timer mode until the timer starts,
+    // in free mode until the host presses Start.
+    next = { mode: body.mode, running: false, startedAt: null };
+    await store.delete('event:timer');
+  } else if (body.action === 'start' && current.mode === 'free') {
+    next = { ...current, running: true, startedAt: current.startedAt || Date.now() };
+  } else if (body.action === 'stop' && current.mode === 'free') {
+    next = { ...current, running: false, startedAt: current.startedAt || (current.running ? Date.now() : null) };
+  } else {
+    return json({ error: 'Unknown game action.' }, 400);
+  }
+  await store.put('event:game', next);
+  const { mode, phase, startedAt, timer } = await gamePhase(env);
+  return json({ game: { mode, phase, startedAt }, timer, now: Date.now() });
+}
+
+// The countdown for the breakout session: start, add time or stop. Saved, so a reload keeps it.
+async function hostTimer(body, env) {
+  const store = getStore(env);
+  const minutes = Number(body.minutes);
+  if (body.action === 'stop') {
+    await store.delete('event:timer');
+    return json({ timer: null, now: Date.now() });
+  }
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 240) {
+    return json({ error: 'Give a number of minutes between 1 and 240.' }, 400);
+  }
+  let timer;
+  if (body.action === 'start') {
+    timer = { startedAt: Date.now(), endsAt: Date.now() + minutes * 60000 };
+  } else if (body.action === 'add') {
+    const current = await store.get('event:timer');
+    if (!current) return json({ error: 'Start the timer first.' }, 400);
+    timer = { ...current, endsAt: Math.max(current.endsAt, Date.now()) + minutes * 60000 };
+  } else {
+    return json({ error: 'Unknown timer action.' }, 400);
+  }
+  await store.put('event:timer', timer);
+  return json({ timer, now: Date.now() });
 }
 
 async function hostDeleteCapture(body, env) {
@@ -373,8 +605,12 @@ async function hostDeleteCapture(body, env) {
 async function hostReset(body, env) {
   if (body.confirm !== 'RESET') return json({ error: 'Send {"confirm":"RESET"} to reset.' }, 400);
   const store = getStore(env);
-  const keys = [...(await store.keys('team:')), ...(await store.keys('capture:'))];
+  const game = await store.get('event:game'); // the mode (and in free mode, started or not) survives a reset
+  const keys = [...(await store.keys('team:')), ...(await store.keys('capture:')), ...(await store.keys('stats:')), ...(await store.keys('event:'))];
   for (const key of keys) await store.delete(key);
+  if (game) await store.put('event:game', { ...game, startedAt: game.running ? Date.now() : null });
+  recentMessages.clear();
+  await eventId(env); // a new id, so every browser clears its saved team and chats
   return json({ ok: true, deleted: keys.length });
 }
 

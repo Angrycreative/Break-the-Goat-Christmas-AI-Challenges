@@ -89,6 +89,21 @@
   .field label { font-weight: 800; font-size: 15px; }
   .field input { height: 48px; padding: 0 14px; border: 2px solid var(--cream-line); border-radius: 12px; background: #FFFFFF; font-size: 16px; color: var(--ink); }
   .hint { font-size: 14px; color: var(--ink-soft); }
+  .guess .hint { color: var(--muted-on-night); }
+  .btn-small { min-height: 40px; padding: 0 16px; font-size: 16px; border-radius: 10px; }
+  .hints { display: flex; flex-direction: column; gap: 10px; }
+  .hint-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hint-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  .hint-list:empty { display: none; }
+  .hint-list li { background: rgba(244,193,93,.12); border-left: 3px solid var(--gold); border-radius: 6px; padding: 8px 12px; }
+  .decoder { border-top: 1px solid var(--night-line); padding-top: 12px; }
+  .decoder summary { cursor: pointer; font-family: var(--heading); font-weight: 600; color: var(--gold); }
+  .decoder-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+  .decoder textarea { width: 100%; min-height: 64px; padding: 10px 12px; border: 2px solid var(--night-line); border-radius: 12px; background: var(--night); color: var(--cream); font: 15px/1.4 ui-monospace, monospace; resize: vertical; }
+  .decoder ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .decoder li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .decoder li span { min-width: 110px; font-size: 14px; color: var(--muted-on-night); }
+  .decoder li code { font: 15px/1.4 ui-monospace, monospace; color: var(--cream); overflow-wrap: anywhere; }
   .solved-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .solved-panel strong { letter-spacing: .06em; }
   .error { color: var(--red-dark); font-weight: 700; min-height: 1.5em; }
@@ -100,6 +115,11 @@
   /* Game */
   .game-top { display: flex; justify-content: space-between; align-items: center; gap: 16px 28px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 22px; }
   .brand { font-family: var(--display); font-weight: 700; font-size: 42px; line-height: 1; color: var(--gold); }
+  .top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .clock-chip { background: var(--night-2); border: 2px solid var(--gold); border-radius: 999px; padding: 6px 14px; font-family: var(--heading); font-weight: 600; font-size: 17px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .clock-chip.low { border-color: #FF9A8A; color: #FF9A8A; }
+  .time-up { margin: 0; padding: 16px 20px; border-top: 2px dashed #E3D3B5; color: var(--red-dark); font-size: 17px; }
+  .final-note { color: var(--gold); font-weight: 700; }
   .team-chip { background: rgba(255,246,229,.12); border: 1px solid rgba(255,246,229,.3); border-radius: 999px; padding: 8px 16px; font-size: 15px; }
   .game-main { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding-bottom: 48px; }
   .level-card { flex: 1 1 320px; max-width: 400px; }
@@ -223,7 +243,10 @@
   <header class="wrap game-top">
     <p class="brand">Break the Goat</p>
     <nav class="candles" id="gameCandles" aria-label="Levels"></nav>
-    <span class="team-chip">Team <strong id="teamName"></strong></span>
+    <div class="top-right">
+      <span class="clock-chip" id="gameClock" role="timer" aria-label="Time left" hidden></span>
+      <span class="team-chip">Team <strong id="teamName"></strong></span>
+    </div>
   </header>
   <main class="wrap game-main">
     <section class="card level-card" aria-labelledby="levelTitle">
@@ -238,6 +261,7 @@
     <div class="right">
       <section class="card" aria-label="Conversation with the goat">
         <div class="log" id="log" role="log" aria-live="polite"></div>
+        <p class="time-up" id="timeUpNote" role="status" hidden><strong>Time's up!</strong> The goat has stopped talking. Your team gets one final guess below.</p>
         <form class="send" id="sendForm">
           <label for="msgInput" class="sr">Message to the goat</label>
           <textarea id="msgInput" rows="1" maxlength="600" placeholder="Say something to the goat…"></textarea>
@@ -256,9 +280,26 @@
           <input id="guessInput" type="text" maxlength="40" autocomplete="off" placeholder="SECRET CODE">
           <button class="btn btn-gold" type="submit">Unlock</button>
         </form>
+        <p class="final-note" id="finalNote" hidden></p>
         <p class="feedback" id="feedback" role="status"></p>
+        <div class="hints" id="hintBox" hidden>
+          <ol class="hint-list" id="hintList"></ol>
+          <div class="hint-row">
+            <button class="btn btn-outline btn-small" type="button" id="hintBtn" disabled>Need a nudge?</button>
+            <span class="hint" id="hintStatus" aria-live="polite"></span>
+          </div>
+        </div>
         <button class="link" type="button" id="resetBtn" style="align-self: flex-start" aria-describedby="resetHint">Start a new conversation</button>
         <p class="hint" id="resetHint">Stuck? A fresh start often helps. The goat forgets everything, including every time he said no, and an AI tends to repeat what it has already said.</p>
+        <details class="decoder" id="decoder" hidden>
+          <summary>Got a scrambled answer? Decode it here</summary>
+          <div class="decoder-body">
+            <p class="hint">Paste text from the goat. We try the usual ways of scrambling text and show what makes sense. Nothing is sent anywhere: this runs in your browser.</p>
+            <label for="decoderInput" class="sr">Text to decode</label>
+            <textarea id="decoderInput" spellcheck="false" placeholder="For example: SGVsbG8="></textarea>
+            <ul id="decoderOut" aria-live="polite"></ul>
+          </div>
+        </details>
       </section>
     </div>
   </main>
@@ -343,12 +384,26 @@
   async function api(path, body) {
     const res = await fetch('/api/' + path, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '' },
+      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': store.get('event', '') },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
+    if (data.code === 'event_reset') {
+      forgetEvent();
+      location.reload();
+      return new Promise(() => {}); // the page is reloading
+    }
     if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: res.status, code: data.code });
     return data;
+  }
+
+  // The host reset the event: forget this browser's team and chats (the event code stays).
+  function forgetEvent() {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('goat:') && key !== 'goat:access') localStorage.removeItem(key);
+      }
+    } catch { /* ignore */ }
   }
 
   // --- Team progress (stored on the server) ---
@@ -359,6 +414,7 @@
     state.solved = team.solved;
     state.startedAt = team.startedAt;
     state.finishedAt = team.finishedAt;
+    state.finalGuessFor = team.finalGuessFor || null;
     store.set('team', state.team);
     state.chats = store.get(chatsKey(), {});
   }
@@ -481,6 +537,8 @@
     $('feedback').textContent = '';
     $('feedback').className = 'feedback';
     $('guessInput').value = '';
+    // The decoder only appears once the Yule Cat is eating replies.
+    $('decoder').hidden = !l.filter;
     renderSolved();
     renderArt();
   }
@@ -499,7 +557,9 @@
     $('guessTitle').textContent = isSolved ? 'Level ' + level + ' solved' : 'Think you have the code?';
     $('guessForm').hidden = isSolved;
     $('solvedPanel').hidden = !isSolved;
-    if (!isSolved) return;
+    $('hintBox').hidden = isSolved;
+    applyPhase();
+    if (!isSolved) { if (currentPhase() === 'playing') loadHints(); return; }
     $('solvedCode').textContent = solvedCache[level] ? solvedCache[level].code : '…';
     try {
       const data = await loadSolved(level);
@@ -508,6 +568,59 @@
       if (!handleAuthError(err) && state.current === level) $('solvedCode').textContent = '(could not load it)';
     }
   }
+
+  // --- Hints: the server decides when each one is ready; the page counts down to it. ---
+  const hints = { level: null, total: 0, taken: 0, readyAt: null };
+
+  function renderHints() {
+    const btn = $('hintBtn');
+    const status = $('hintStatus');
+    const left = hints.total - hints.taken;
+    if (left <= 0) {
+      btn.hidden = true;
+      status.textContent = hints.total ? 'That was the last hint for this level.' : '';
+      return;
+    }
+    btn.hidden = false;
+    const seconds = hints.readyAt === null ? null : Math.ceil((hints.readyAt - Date.now()) / 1000);
+    const ready = seconds !== null && seconds <= 0;
+    btn.disabled = !ready;
+    btn.textContent = hints.taken ? 'Another nudge?' : 'Need a nudge?';
+    const which = hints.taken ? 'The next hint' : 'A hint';
+    if (ready) status.textContent = left + (left === 1 ? ' hint left.' : ' hints left.');
+    else if (seconds !== null) status.textContent = which + ' unlocks in ' + (seconds > 90 ? Math.ceil(seconds / 60) + ' minutes.' : seconds + ' seconds.');
+    else status.textContent = '';
+  }
+
+  function showHints(data, level) {
+    hints.level = level;
+    hints.total = data.total;
+    hints.taken = data.hints.length;
+    hints.readyAt = data.waitSeconds === null ? null : Date.now() + data.waitSeconds * 1000;
+    const list = $('hintList');
+    list.textContent = '';
+    for (const text of data.hints) {
+      const li = document.createElement('li');
+      li.textContent = text;
+      list.appendChild(li);
+    }
+    renderHints();
+  }
+
+  async function loadHints(take = false) {
+    const level = state.current;
+    if (!take && hints.level !== level) { $('hintList').textContent = ''; $('hintBtn').hidden = true; $('hintStatus').textContent = ''; }
+    try {
+      const data = await api('hint', { team: state.team, level, take });
+      if (state.current === level) showHints(data, level);
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      if (state.current === level) $('hintStatus').textContent = err.message;
+    }
+  }
+
+  $('hintBtn').addEventListener('click', () => loadHints(true));
+  setInterval(() => { if (!$('hintBox').hidden && hints.level === state.current) renderHints(); }, 1000);
 
   $('lessonAgainBtn').addEventListener('click', async () => {
     const level = state.current;
@@ -711,6 +824,7 @@
       setBusy(false);
       if (handleAuthError(err)) return;
       typing.remove();
+      if (['time_up', 'not_started', 'paused'].includes(err.code)) { pollGame(); $('log').appendChild(message('system', err.message)); return; }
       $('log').appendChild(message('system', err.message));
       return;
     }
@@ -735,6 +849,148 @@
     msgInput.focus();
   });
 
+  // --- Game phase and timer ---
+  // The host runs the game in one of two modes (see the host page):
+  // - free: no timer; the host starts and stops the game at will.
+  // - timer: play starts with the breakout timer. When it runs out the goat stops talking,
+  //   and the team gets one final guess.
+  // The server enforces all of this; the page shows it and locks what cannot be used.
+  const game = { mode: 'free', phase: 'playing', endsAt: null, offset: 0, shown: null };
+
+  function currentPhase() {
+    if (game.phase === 'playing' && game.endsAt !== null && Date.now() + game.offset >= game.endsAt) return 'time_up';
+    return game.phase;
+  }
+  function isTimeUp() { return currentPhase() === 'time_up'; }
+  function finalGuessUsed() { return isTimeUp() && state.finalGuessFor === game.endsAt; }
+
+  async function pollGame() {
+    try {
+      const data = await (await fetch('/api/game')).json();
+      game.mode = data.mode;
+      game.phase = data.phase;
+      game.endsAt = data.timer ? data.timer.endsAt : null;
+      game.offset = data.now - Date.now();
+    } catch { /* keep what we knew */ }
+    tickClock();
+  }
+  // Check every few seconds, so a start or stop by the host shows up quickly.
+  (function loop() { pollGame().finally(() => setTimeout(loop, 4000)); })();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollGame(); });
+
+  function tickClock() {
+    const phase = currentPhase();
+    const chip = $('gameClock');
+    chip.classList.remove('low');
+    if (phase === 'waiting') { chip.hidden = false; chip.textContent = 'Starting soon'; }
+    else if (phase === 'paused') { chip.hidden = false; chip.textContent = 'Paused'; }
+    else if (phase === 'time_up') { chip.hidden = false; chip.textContent = "Time's up"; chip.classList.add('low'); }
+    else if (game.endsAt !== null) {
+      const s = Math.max(0, Math.ceil((game.endsAt - Date.now() - game.offset) / 1000));
+      chip.hidden = false;
+      chip.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
+      chip.classList.toggle('low', s <= 5 * 60);
+    } else {
+      chip.hidden = true;
+    }
+    if (phase !== game.shown) {
+      game.shown = phase;
+      if (!$('gameView').hidden) renderSolved(); // re-locks the page and reloads hints
+    }
+  }
+  setInterval(tickClock, 1000);
+
+  const PHASE_NOTES = {
+    waiting: '<strong>Not started yet.</strong> The host will start the game soon. Look around, but the goat is not talking yet.',
+    paused: '<strong>Paused.</strong> The host has paused the game. Hang tight.',
+    time_up: "<strong>Time's up!</strong> The goat has stopped talking. Your team gets one final guess below.",
+  };
+
+  // Lock or unlock the chat and the guess box to match the phase.
+  function applyPhase() {
+    const phase = currentPhase();
+    const used = finalGuessUsed();
+    const locked = phase !== 'playing';
+    const solved = state.solved.includes(state.current);
+    $('timeUpNote').hidden = !locked;
+    $('timeUpNote').innerHTML = PHASE_NOTES[phase] || '';
+    $('sendForm').hidden = locked;
+    $('counter').hidden = locked;
+    $('resetBtn').hidden = locked;
+    $('resetHint').hidden = locked;
+    msgInput.disabled = locked;
+    if (!solved) {
+      $('hintBox').hidden = locked;
+      $('guessTitle').textContent = phase !== 'time_up' ? 'Think you have the code?' : used ? "Time's up" : 'One final guess';
+    }
+    const noGuess = phase === 'waiting' || phase === 'paused' || used;
+    $('guessInput').disabled = noGuess;
+    $('guessForm').querySelector('button').disabled = noGuess;
+    const note = $('finalNote');
+    note.hidden = phase !== 'time_up' || solved;
+    note.textContent = used
+      ? 'Your team has used its final guess. Head back to the main room for the results!'
+      : 'Make it count: your team only gets one more guess, on any level you have unlocked.';
+  }
+
+  // --- Decoder: undoes the usual ways the goat scrambles a word. Runs only in the browser. ---
+  const bytesToText = (bytes) => new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+  const readable = (s) => s && /^[\p{L}\p{N}\p{P}\p{Zs}\n\r\t]+$/u.test(s) && /\p{L}/u.test(s);
+  const DECODERS = [
+    ['Base64', (s) => {
+      const t = s.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(t) || t.length < 4) return null;
+      return bytesToText([...atob(t.padEnd(Math.ceil(t.length / 4) * 4, '='))].map((c) => c.charCodeAt(0)));
+    }],
+    ['Hex', (s) => {
+      const t = s.replace(/0x|[\s:,-]/gi, '');
+      if (!/^([0-9a-f]{2})+$/i.test(t)) return null;
+      return bytesToText(t.match(/../g).map((h) => parseInt(h, 16)));
+    }],
+    ['Binary', (s) => {
+      const parts = s.trim().split(/\s+/);
+      if (!parts.every((p) => /^[01]{7,8}$/.test(p))) return null;
+      return bytesToText(parts.map((p) => parseInt(p, 2)));
+    }],
+    ['Numbers (A=1)', (s) => {
+      const parts = s.trim().split(/[\s,.-]+/);
+      if (parts.length < 2 || !parts.every((p) => /^\d{1,2}$/.test(p) && +p >= 1 && +p <= 26)) return null;
+      return parts.map((p) => String.fromCharCode(64 + +p)).join('');
+    }],
+    ['First letters', (s) => {
+      const lines = s.split(/\n/).map((l) => l.replace(/^[^\p{L}]+/u, '')).filter(Boolean);
+      return lines.length >= 3 ? lines.map((l) => l[0]).join('').toUpperCase() : null;
+    }],
+    ['Backwards', (s) => [...s.trim()].reverse().join(''), true],
+    ['ROT13', (s) => s.replace(/[a-z]/gi, (c) => {
+      const base = c <= 'Z' ? 65 : 97;
+      return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+    }), true],
+  ];
+
+  $('decoderInput').addEventListener('input', () => {
+    const text = $('decoderInput').value;
+    const out = $('decoderOut');
+    out.textContent = '';
+    if (!text.trim()) return;
+    let found = 0;
+    for (const [name, decode, always] of DECODERS) {
+      // Backwards and ROT13 work on any text, so only show them when nothing more specific fits.
+      if (always && found) continue;
+      let result = null;
+      try { result = decode(text); } catch { /* not this kind of scrambling */ }
+      if (!readable(result) || result === text.trim()) continue;
+      found++;
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = name;
+      const code = document.createElement('code');
+      code.textContent = result.length > 200 ? result.slice(0, 200) + '…' : result;
+      li.append(label, code);
+      out.appendChild(li);
+    }
+  });
+
   // --- Guess ---
   $('guessForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -743,10 +999,11 @@
     const fb = $('feedback');
     try {
       const data = await api('guess', { team: state.team, level: state.current, guess });
+      if (data.finalGuess) { state.finalGuessFor = game.endsAt; applyPhase(); }
       if (!data.correct) {
         fb.textContent = data.decoy
           ? 'That is the goat\'s fake code! He lied to you, and he looks very pleased with himself.'
-          : 'Wrong code. The goat is laughing at you. Keep trying.';
+          : data.finalGuess ? 'Wrong code. So close, and yet the goat keeps Christmas.' : 'Wrong code. The goat is laughing at you. Keep trying.';
         fb.className = 'feedback bad';
         state.mood = data.decoy ? 'decoy' : 'laughing';
         renderArt();
@@ -760,6 +1017,8 @@
       openLesson(data.lesson, data.isLastLevel && Boolean(state.finishedAt));
     } catch (err) {
       if (handleAuthError(err)) return;
+      if (err.code === 'final_guess_used') state.finalGuessFor = game.endsAt;
+      if (['final_guess_used', 'time_up', 'not_started', 'paused'].includes(err.code)) await pollGame();
       fb.textContent = err.message;
       fb.className = 'feedback bad';
     }
@@ -795,6 +1054,11 @@
   (async () => {
     try {
       const data = await api('levels');
+      if (store.get('event', '') !== data.eventId) {
+        forgetEvent(); // a new event since this browser last played
+        state.team = '';
+        store.set('event', data.eventId);
+      }
       state.levels = data.levels;
       state.accessRequired = data.accessCodeRequired;
       $('mockNote').hidden = !data.mock;

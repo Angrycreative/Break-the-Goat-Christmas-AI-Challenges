@@ -4,7 +4,8 @@
 //   node dev-server.mjs
 // Without an API key it runs in test mode (a pretend goat).
 // Settings come from .env; anything already set in the shell wins over .env.
-// Settings: ANTHROPIC_API_KEY, PORT, MODEL, MODEL_LEVEL_1..5, GUARD_MODEL, CODES, DECOY, ACCESS_CODE, HOST_CODE, SIGNING_SECRET, MOCK=1
+// Settings: ANTHROPIC_API_KEY, PORT, MODEL, MODEL_LEVEL_1..5, GUARD_MODEL, CODES, DECOY, ACCESS_CODE, HOST_CODE, SIGNING_SECRET, MOCK=1,
+//           RATE_LIMIT_PER_MINUTE (default 10), HINT_MINUTES (default 5)
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ loadDotEnv(fileURLToPath(new URL('./.env', import.meta.url)));
 
 const port = Number(process.env.PORT || 8787);
 
-const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK'];
+const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK', 'RATE_LIMIT_PER_MINUTE', 'HINT_MINUTES'];
 const env = {};
 for (const [key, value] of Object.entries(process.env)) {
   if (value && (SETTINGS.includes(key) || /^MODEL_LEVEL_\d+$/.test(key))) env[key] = value;

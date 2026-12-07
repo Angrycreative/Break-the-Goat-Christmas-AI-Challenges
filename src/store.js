@@ -9,14 +9,31 @@
 
 const fallbackKV = createMemoryKV();
 
+// One queue per key, so two requests that change the same document at once
+// (for example two messages from one team) do not overwrite each other.
+// This only protects within one server process, which is all the dev server needs.
+const queues = new Map();
+
 export function getStore(env) {
   const kv = env.STATE || fallbackKV;
-  return {
+  const store = {
     async get(key) {
       return kv.get(key, 'json');
     },
     async put(key, value) {
       await kv.put(key, JSON.stringify(value));
+    },
+    // Read a document, change it with fn(current) and save what fn returns.
+    async update(key, fn) {
+      const run = (queues.get(key) || Promise.resolve()).then(async () => {
+        const next = await fn(await store.get(key));
+        await store.put(key, next);
+        return next;
+      });
+      const settled = run.catch(() => {});
+      queues.set(key, settled);
+      settled.then(() => { if (queues.get(key) === settled) queues.delete(key); });
+      return run;
     },
     async delete(key) {
       await kv.delete(key);
@@ -45,6 +62,7 @@ export function getStore(env) {
       return names;
     },
   };
+  return store;
 }
 
 // A tiny stand-in for Cloudflare KV, kept in memory.
