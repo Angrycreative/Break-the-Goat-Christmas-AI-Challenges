@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas whispers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #0F1B2D; --night-2: #16263D; --night-line: #3A4A63;
+    --cream: #FFF6E5; --cream-line: #D9C7A6; --ink: #2A1A10; --ink-soft: #6B5238;
+    --red: #C8202F; --red-dark: #A3182A; --gold: #F4C15D; --muted-on-night: #B8C4D6;
+    --display: 'Mountains of Christmas', Fredoka, serif;
+    --heading: Fredoka, system-ui, sans-serif;
+    --body: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; color: var(--cream); font: 16px/1.5 var(--body);
+    background-color: var(--night);
+    background-image: radial-gradient(#FFFFFF 1.2px, transparent 1.8px), radial-gradient(rgba(255,255,255,.5) 1px, transparent 1.5px);
+    background-size: 130px 130px, 70px 70px; background-position: 0 0, 35px 45px; background-attachment: fixed;
+  }
+  h1, h2, h3, p { margin: 0; }
+  button, input, textarea { font: inherit; color: inherit; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .stripe { height: 12px; background: repeating-linear-gradient(135deg, var(--red) 0 14px, var(--cream) 14px 28px); }
+  .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 24px; }
+  @media (max-width: 560px) { .wrap { padding: 0 14px; } }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 24px; border: 0; border-radius: 14px; font-family: var(--heading); font-weight: 600; font-size: 18px; cursor: pointer; }
+  .btn-red { background: var(--red); color: #FFFFFF; }
+  .btn:hover { filter: brightness(1.07); }
+  .btn[disabled] { opacity: .6; cursor: not-allowed; }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 18px; }
+  .brand { font-family: var(--display); font-weight: 700; font-size: clamp(32px, 7vw, 44px); line-height: 1; color: var(--gold); }
+  .chips { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .chip { border-radius: 999px; padding: 6px 14px; font-size: 15px; background: rgba(255,246,229,.12); border: 1px solid rgba(255,246,229,.3); }
+  .chip.clock { border: 2px solid var(--gold); background: var(--night-2); color: var(--gold); font-family: var(--heading); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .chip.clock.low { border-color: #FF9A8A; color: #FF9A8A; }
+
+  .card { background: var(--cream); color: var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+  .body { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 14px; }
+  @media (max-width: 560px) { .body { padding: 18px 16px 20px; } }
+  .eyebrow { font-family: var(--heading); font-weight: 600; font-size: 14px; letter-spacing: .08em; color: var(--red-dark); text-transform: uppercase; }
+  h1 { font-family: var(--heading); font-weight: 700; font-size: clamp(24px, 5vw, 30px); line-height: 1.15; }
+  .lead { font-size: 17px; }
+  .muted { color: var(--ink-soft); font-size: 15px; }
+  .picture { width: 100%; max-width: 512px; aspect-ratio: 1; align-self: center; border-radius: 16px; background: #EFE3CB; display: block; object-fit: cover; }
+  label { font-weight: 800; font-size: 15px; }
+  textarea, .field input, .field select { width: 100%; padding: 12px 14px; border: 2px solid var(--cream-line); border-radius: 14px; background: #FFFFFF; color: var(--ink); font-size: 17px; }
+  textarea { min-height: 96px; resize: vertical; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .counter { font-size: 14px; color: var(--ink-soft); }
+  .error { color: var(--red-dark); font-weight: 700; min-height: 1.5em; }
+  .sentence { font-family: var(--heading); font-weight: 500; font-size: 20px; background: #F6E3B8; border-radius: 14px; padding: 12px 16px; }
+  .drawing { display: flex; align-items: center; gap: 14px; font-family: var(--heading); font-size: 20px; }
+  .spinner { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--cream-line); border-top-color: var(--red); animation: spin 1s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--cream-line); } }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  main { padding-bottom: 60px; }
+</style>
+</head>
+<body>
+<p class="sr" id="announce" aria-live="polite"></p>
+
+<header class="wrap">
+  <p class="brand">Christmas whispers</p>
+  <div class="chips">
+    <span class="chip clock" id="clock" role="timer" aria-label="Time left in this round" hidden></span>
+    <span class="chip" id="teamChip" hidden>Team <strong id="teamName"></strong></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Closed -->
+  <section class="card" id="closedView" hidden aria-labelledby="closedTitle">
+    <div class="stripe"></div>
+    <div class="body">
+      <h1 id="closedTitle">Not yet.</h1>
+      <p class="lead">The goat is still sharpening his horns. This page opens by itself when the host starts Christmas whispers.</p>
+    </div>
+  </section>
+
+  <!-- Join -->
+  <form class="card" id="joinView" hidden novalidate aria-labelledby="joinTitle">
+    <div class="stripe"></div>
+    <div class="body">
+      <h1 id="joinTitle">Pass the picture</h1>
+      <p class="lead">Your team writes one sentence about a Christmas scene, and the AI draws it. The picture moves on to the next team, who only see the picture and describe it in their own words. Then that becomes a new picture. How far will your Christmas scene travel?</p>
+      <div class="field">
+        <label for="teamInput" id="teamLabel">Team name</label>
+        <input id="teamInput" type="text" maxlength="40" autocomplete="off" placeholder="The same name as in the other games">
+        <select id="teamSelect" hidden><option value="">Choose your team</option></select>
+      </div>
+      <div class="field" id="accessWrap" hidden>
+        <label for="accessInput">Event code</label>
+        <input id="accessInput" type="password" autocomplete="off" placeholder="From the host, in the Meet chat">
+      </div>
+      <button class="btn btn-red" type="submit">Join</button>
+      <p class="error" id="joinError" role="alert"></p>
+    </div>
+  </form>
+
+  <!-- Game -->
+  <section class="card" id="gameView" hidden aria-labelledby="gameTitle">
+    <div class="stripe"></div>
+    <div class="body">
+      <p class="eyebrow" id="roundLabel"></p>
+      <h1 id="gameTitle"></h1>
+      <p class="lead" id="gameLead"></p>
+
+      <img class="picture" id="toDescribe" alt="The picture your team must describe" hidden>
+
+      <form id="sentenceForm" hidden novalidate>
+        <div class="field">
+          <label for="sentence" id="sentenceLabel">Your sentence</label>
+          <textarea id="sentence" maxlength="150" aria-describedby="sentenceCounter"></textarea>
+        </div>
+        <div class="row" style="margin-top: 10px">
+          <span class="counter" id="sentenceCounter">0 / 150</span>
+          <button class="btn btn-red" type="submit" id="sendBtn">Draw it</button>
+        </div>
+        <p class="error" id="sentenceError" role="alert"></p>
+      </form>
+
+      <div class="drawing" id="drawing" hidden><span class="spinner" aria-hidden="true"></span><span>Drawing your picture. This takes a few seconds…</span></div>
+
+      <div id="result" hidden>
+        <p class="muted">Your team wrote:</p>
+        <p class="sentence" id="resultText"></p>
+        <img class="picture" id="resultPicture" alt="The picture the AI drew from your sentence" style="margin-top: 14px">
+        <p class="muted" style="margin-top: 12px">Done! This picture goes to the next team. Wait for the host to start the next round.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const MAX = 150;
+  const store = {
+    get(key, fallback) { try { const v = localStorage.getItem('whispers:' + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem('whispers:' + key, JSON.stringify(value)); } catch { /* ignore */ } },
+    clear() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('whispers:') && k !== 'whispers:access') localStorage.removeItem(k); } catch { /* ignore */ } },
+  };
+  const state = { team: store.get('team', ''), access: store.get('access', ''), accessRequired: false, last: null, offset: 0, drawing: false, poll: null };
+
+  function show(view) {
+    for (const v of ['closedView', 'joinView', 'gameView']) $(v).hidden = v !== view;
+    $('teamChip').hidden = view !== 'gameView';
+    if (view !== 'gameView') $('clock').hidden = true;
+  }
+
+  async function api(path, body) {
+    const res = await fetch('/api/' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': 'whispers:' + store.get('event', '') },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data.code === 'closed') { showClosed(); return new Promise(() => {}); }
+    if (data.code === 'event_reset') { store.clear(); location.reload(); return new Promise(() => {}); }
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: res.status, code: data.code });
+    return data;
+  }
+
+  // When the host has set the team names, the join screen shows a list instead of a text box.
+  function setTeamList(teams) {
+    if (!teams || !teams.length) return;
+    const select = $('teamSelect');
+    select.length = 1;
+    for (const name of teams) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      select.append(option);
+    }
+    const mine = teams.find((t) => t.toLowerCase() === String(state.team || '').toLowerCase());
+    select.value = mine || '';
+    select.hidden = false;
+    $('teamInput').hidden = true;
+    $('teamLabel').htmlFor = 'teamSelect';
+  }
+  function teamValue() {
+    return $('teamSelect').hidden ? $('teamInput').value.trim() : $('teamSelect').value;
+  }
+
+  // --- Closed: wait for the host ---
+  let closedPoll = null;
+  function showClosed() {
+    clearInterval(state.poll);
+    show('closedView');
+    if (closedPoll) return;
+    closedPoll = setInterval(async () => {
+      try {
+        const data = await (await fetch('/api/activities')).json();
+        if (data.activities.whispers) location.reload();
+      } catch { /* try again */ }
+    }, 8000);
+  }
+
+  // --- Join ---
+  function showJoin(error) {
+    show('joinView');
+    $('teamInput').value = state.team;
+    $('accessInput').value = state.access;
+    $('accessWrap').hidden = !state.accessRequired;
+    $('joinError').textContent = error || '';
+  }
+
+  async function join(name) {
+    const data = await api('join', { team: name });
+    state.team = data.team.name;
+    store.set('team', state.team);
+    $('teamName').textContent = state.team.replace(/^team\s+/i, '');
+    show('gameView');
+    await refresh();
+    clearInterval(state.poll);
+    state.poll = setInterval(refresh, 3000);
+  }
+
+  $('joinView').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = teamValue();
+    if (!name) { $('joinError').textContent = $('teamSelect').hidden ? 'Give your team a name first.' : 'Pick your team first.'; ($('teamSelect').hidden ? $('teamInput') : $('teamSelect')).focus(); return; }
+    if (state.accessRequired) {
+      state.access = $('accessInput').value.trim();
+      if (!state.access) { $('joinError').textContent = 'Enter the event code from the host.'; $('accessInput').focus(); return; }
+      store.set('access', state.access);
+    }
+    try { await join(name); } catch (err) { $('joinError').textContent = err.message; }
+  });
+
+  // --- The game ---
+  async function refresh() {
+    if (state.drawing) return;
+    try {
+      const s = await api('whispers/state', { team: state.team });
+      state.offset = s.now - Date.now();
+      render(s);
+    } catch (err) {
+      if (err.code === 'no_team') { store.set('team', ''); state.team = ''; clearInterval(state.poll); showJoin('Your team is not registered any more. Join again.'); return; }
+      if (err.status === 401) { clearInterval(state.poll); showJoin(err.message); }
+    }
+  }
+
+  function announce(text) { $('announce').textContent = text; }
+
+  function render(s) {
+    const prev = state.last;
+    state.last = s;
+    const roundKey = s.status + ':' + s.round;
+    const changed = !prev || prev.status + ':' + prev.round !== roundKey;
+
+    const playing = s.status === 'playing' && s.inGame;
+    $('roundLabel').textContent = s.status === 'playing' ? 'Round ' + (s.round + 1) + ' of ' + s.rounds : '';
+    $('toDescribe').hidden = true;
+    $('sentenceForm').hidden = true;
+    $('result').hidden = true;
+    $('drawing').hidden = true;
+
+    if (s.status === 'setup') {
+      $('gameTitle').textContent = 'Waiting for round 1';
+      $('gameLead').textContent = 'The host will start the game soon. In round 1 your team writes one sentence describing a Christmas scene. Think of something good, and a bit odd!';
+    } else if (s.status === 'done') {
+      $('gameTitle').textContent = 'That was the last round';
+      $('gameLead').textContent = 'Every chain is finished. The big reveal comes at the end of the afternoon, so no peeking!';
+      if (changed) announce('That was the last round.');
+    } else if (!s.inGame) {
+      $('gameTitle').textContent = 'Watching from the side';
+      $('gameLead').textContent = 'Your team joined after the game started, so you are not in this one. You will see every chain in the reveal at the end.';
+    } else if (s.mine && s.mine.status === 'done') {
+      $('gameTitle').textContent = 'Picture drawn!';
+      $('gameLead').textContent = '';
+      $('resultText').textContent = s.mine.text;
+      if ($('resultPicture').getAttribute('src') !== s.mine.picture) $('resultPicture').src = s.mine.picture;
+      $('result').hidden = false;
+    } else if (s.mine && s.mine.status === 'drawing') {
+      $('gameTitle').textContent = 'Drawing…';
+      $('gameLead').textContent = 'Someone on your team has sent a sentence. The picture is on its way.';
+      $('drawing').hidden = false;
+    } else {
+      const first = s.round === 0;
+      $('gameTitle').textContent = first ? 'Describe a Christmas scene' : 'What is in this picture?';
+      $('gameLead').textContent = first
+        ? 'Write one sentence about a Christmas scene. The AI will draw it, and the next team will only see the picture.'
+        : 'Another team made this. Describe it in one sentence: the AI draws your sentence, and the next team only sees your picture.';
+      $('sentenceLabel').textContent = first ? 'Your Christmas scene' : 'Your description of the picture';
+      if (!first && s.picture) {
+        if ($('toDescribe').getAttribute('src') !== s.picture) $('toDescribe').src = s.picture;
+        $('toDescribe').hidden = false;
+      }
+      $('sentenceForm').hidden = false;
+      if (changed) { $('sentence').value = ''; countChars(); $('sentenceError').textContent = ''; }
+      if (s.mine && s.mine.status === 'refused' && changed) {
+        $('sentence').value = s.mine.text;
+        countChars();
+        $('sentenceError').textContent = 'The picture machine refused to draw that one. Try saying it a different way.';
+      }
+    }
+    if (changed && playing) announce('Round ' + (s.round + 1) + ' of ' + s.rounds + ' has started.');
+    tick();
+  }
+
+  // The round countdown. The host decides when to move on, so at zero it just says so.
+  function tick() {
+    const s = state.last;
+    const clock = $('clock');
+    if (!s || s.status !== 'playing' || !s.roundEndsAt || $('gameView').hidden) { clock.hidden = true; return; }
+    const left = Math.ceil((s.roundEndsAt - Date.now() - state.offset) / 1000);
+    clock.hidden = false;
+    clock.textContent = left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left' : "Time's up";
+    clock.classList.toggle('low', left <= 30);
+  }
+  setInterval(tick, 1000);
+
+  function countChars() { $('sentenceCounter').textContent = $('sentence').value.length + ' / ' + MAX; }
+  $('sentence').addEventListener('input', countChars);
+  $('sentence').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('sentenceForm').requestSubmit(); }
+  });
+
+  $('sentenceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = $('sentence').value.trim();
+    if (!text) { $('sentenceError').textContent = 'Write a sentence first.'; $('sentence').focus(); return; }
+    state.drawing = true;
+    $('sendBtn').disabled = true;
+    $('sentenceError').textContent = '';
+    $('sentenceForm').hidden = true;
+    $('drawing').hidden = false;
+    announce('Drawing your picture.');
+    try {
+      await api('whispers/submit', { team: state.team, text });
+      announce('Your picture is ready.');
+    } catch (err) {
+      $('sentenceError').textContent = err.message;
+      $('sentenceForm').hidden = false;
+      $('drawing').hidden = true;
+      $('sentence').focus();
+    } finally {
+      state.drawing = false;
+      $('sendBtn').disabled = false;
+    }
+    await refresh();
+  });
+
+  // --- Boot ---
+  (async () => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('code')) {
+      state.access = params.get('code');
+      store.set('access', state.access);
+      history.replaceState(null, '', location.pathname);
+    }
+    let info;
+    try {
+      info = await (await fetch('/api/activities')).json();
+    } catch {
+      showJoin('Could not reach the server. Try again in a moment.');
+      return;
+    }
+    if (!info.activities.whispers) { showClosed(); return; }
+    state.accessRequired = info.accessCodeRequired;
+    setTeamList(info.teams);
+    if (store.get('event', '') !== info.eventIds.whispers) {
+      store.clear(); // a reset since this browser last played
+      state.team = '';
+      store.set('event', info.eventIds.whispers);
+    }
+    if (state.team && (!state.accessRequired || state.access)) {
+      try { await join(state.team); return; } catch (err) { showJoin(err.status === 401 || err.code === 'unknown_team' ? err.message : ''); return; }
+    }
+    showJoin();
+  })();
+})();
+</script>
+</body>
+</html>

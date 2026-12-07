@@ -4,6 +4,9 @@
 
 import { getLevels, publicLevels, normaliseCode, GUARD_PROMPT } from './levels.js';
 import { getStore } from './store.js';
+import { whispersState, whispersSubmit, whispersHost, whispersHostState, serveImage } from './whispers.js';
+import { loadRoster, rosterHost } from './roster.js';
+import { rhymeRegister, rhymeMe, rhymeUpdate, rhymeSubmit, rhymeHost, rhymeHostState } from './rhyme.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const DEFAULT_MODEL = 'claude-haiku-4-5';
@@ -44,8 +47,21 @@ export default {
           levels: publicLevels(env),
           accessCodeRequired: Boolean(env.ACCESS_CODE),
           mock: isMock(env),
-          eventId: await eventId(env),
+          eventId: await eventId(env, 'goat'),
+          open: (await activities(env)).goat,
+          teams: (await loadRoster(env)).teams, // team names only, for the join list
         });
+      }
+
+      // Pictures: /api/image/<activity>/<id>. The ids are random and unguessable.
+      const image = url.pathname.match(/^\/api\/image\/([a-z]+)\/([0-9a-f]+)$/);
+      if (image && request.method === 'GET') return serveImage(image[1], image[2], env);
+
+      // Which activities the host has opened. Not secret, so no event code needed.
+      if (url.pathname === '/api/activities' && request.method === 'GET') {
+        const ids = {};
+        for (const a of ACTIVITIES) ids[a] = await eventId(env, a);
+        return json({ activities: await activities(env), eventIds: ids, accessCodeRequired: Boolean(env.ACCESS_CODE), teams: (await loadRoster(env)).teams });
       }
 
       // The game phase and timer for the game page. Not secret, so no event code needed.
@@ -70,6 +86,10 @@ export default {
         if (url.pathname === '/api/host/reset') return hostReset(body, env);
         if (url.pathname === '/api/host/timer') return hostTimer(body, env);
         if (url.pathname === '/api/host/game') return hostGame(body, env);
+        if (url.pathname === '/api/host/activities') return hostActivities(body, env);
+        if (url.pathname === '/api/host/whispers') return whispersHost(body, env, json);
+        if (url.pathname === '/api/host/rhyme') return rhymeHost(body, env, json);
+        if (url.pathname === '/api/host/teams') return rosterHost(body, env, json, teamSlug);
         return json({ error: 'Not found' }, 404);
       }
 
@@ -77,13 +97,40 @@ export default {
         return json({ error: 'Wrong event code. Ask the host for it.' }, 401);
       }
 
-      // After the host resets the event, pages still open from before must start again.
+      // After the host resets an activity, its pages still open from before must start again.
+      // The header is "<activity>:<id>" (a bare id means the goat, for pages from before).
       const seenEvent = request.headers.get('x-event-id');
-      if (seenEvent && seenEvent !== (await eventId(env))) {
-        return json({ error: 'The host has reset the game. Starting again…', code: 'event_reset' }, 409);
+      if (seenEvent) {
+        const [activity, id] = seenEvent.includes(':') ? seenEvent.split(':') : ['goat', seenEvent];
+        if (ACTIVITIES.includes(activity) && id !== (await eventId(env, activity))) {
+          return json({ error: 'The host has reset the game. Starting again…', code: 'event_reset' }, 409);
+        }
       }
 
       if (url.pathname === '/api/join') return join(body, env);
+
+      // Julklappsrim: per person, with a personal token instead of a team.
+      if (url.pathname.startsWith('/api/rhyme/')) {
+        if (!(await activities(env)).rhyme) return json(CLOSED, 403);
+        if (url.pathname === '/api/rhyme/register') return rhymeRegister(body, env, json);
+        if (url.pathname === '/api/rhyme/me') return rhymeMe(body, env, json);
+        if (url.pathname === '/api/rhyme/update') return rhymeUpdate(body, env, json);
+        if (url.pathname === '/api/rhyme/submit') return rhymeSubmit(body, env, json);
+        return json({ error: 'Not found' }, 404);
+      }
+
+      // Christmas whispers: only while the host has it open.
+      if (url.pathname.startsWith('/api/whispers/')) {
+        if (!(await activities(env)).whispers) return json(CLOSED, 403);
+        const { team, error } = await requireTeam(body, env);
+        if (error) return error;
+        if (url.pathname === '/api/whispers/state') return whispersState(team, env, json);
+        if (url.pathname === '/api/whispers/submit') return whispersSubmit(team, body, env, json);
+        return json({ error: 'Not found' }, 404);
+      }
+
+      // Break the Goat: only while the host has it open.
+      if (GOAT_PATHS.includes(url.pathname) && !(await activities(env)).goat) return json(CLOSED, 403);
       if (url.pathname === '/api/chat') return chat(body, env);
       if (url.pathname === '/api/guess') return guess(body, env);
       if (url.pathname === '/api/solved') return solved(body, env);
@@ -99,14 +146,39 @@ export default {
 };
 
 // --- The event ---
-// A random id that changes on every reset. Browsers remember it, and clear their saved
-// team name and chats when it changes, so a reset really starts everyone from scratch.
-async function eventId(env) {
+// Three activities, each on its own subdomain (see dev-server.mjs). The host opens and
+// closes each one; a closed activity shows a friendly "not yet" page and refuses play.
+export const ACTIVITIES = ['goat', 'whispers', 'rhyme'];
+const DEFAULT_ACTIVITIES = { goat: true, whispers: true, rhyme: true };
+const GOAT_PATHS = ['/api/chat', '/api/guess', '/api/solved', '/api/hint', '/api/capture'];
+const CLOSED = { error: 'Not yet. The goat is still sharpening his horns.', code: 'closed' };
+
+async function activities(env) {
+  return { ...DEFAULT_ACTIVITIES, ...((await getStore(env).get('event:activities')) || {}) };
+}
+
+async function hostActivities(body, env) {
+  if (!ACTIVITIES.includes(body.activity) || typeof body.open !== 'boolean') {
+    return json({ error: 'Send an activity and open: true or false.' }, 400);
+  }
+  const next = await getStore(env).update('event:activities', (a) => ({ ...DEFAULT_ACTIVITIES, ...(a || {}), [body.activity]: body.open }));
+  return json({ activities: next });
+}
+
+// A random id per activity that changes when that activity is reset. Browsers remember it,
+// and clear their saved team name and chats when it changes, so a reset really starts
+// everyone from scratch.
+async function eventId(env, activity) {
   const store = getStore(env);
-  const current = await store.get('event:id');
+  const key = `event:id:${activity}`;
+  const current = await store.get(key);
   if (current) return current;
-  const id = crypto.randomUUID();
-  await store.put('event:id', id);
+  // Before there were several activities, the goat's id was saved as "event:id". Keep using
+  // it, so browsers already playing do not lose their conversations.
+  const legacy = activity === 'goat' ? await store.get('event:id') : null;
+  if (legacy) await store.delete('event:id');
+  const id = legacy || crypto.randomUUID();
+  await store.put(key, id);
   return id;
 }
 
@@ -185,9 +257,17 @@ async function requireTeam(body, env) {
 }
 
 async function join(body, env) {
-  const name = cleanName(body.team);
+  let name = cleanName(body.team);
   const slug = teamSlug(name);
   if (!slug) return json({ error: 'Give your team a name first.' }, 400);
+
+  // When the host has set the team names, only those teams can join (no stray typos).
+  const { teams } = await loadRoster(env);
+  if (teams.length) {
+    const listed = teams.find((t) => teamSlug(t) === slug);
+    if (!listed) return json({ error: 'Pick your team from the list.', code: 'unknown_team' }, 400);
+    name = listed;
+  }
 
   const store = getStore(env);
   let team = await store.get(`team:${slug}`);
@@ -546,7 +626,15 @@ async function hostState(env) {
 
   const captures = (await store.list('capture:')).sort((a, b) => b.createdAt - a.createdAt);
   const { mode, phase, startedAt, timer } = await gamePhase(env);
-  return json({ levels, teams, captures, game: { mode, phase, startedAt }, timer, now: Date.now() });
+  return json({
+    levels, teams, captures, game: { mode, phase, startedAt }, timer,
+    activities: await activities(env),
+    whispers: await whispersHostState(env),
+    rhyme: await rhymeHostState(env),
+    roster: await loadRoster(env),
+    accessCode: env.ACCESS_CODE || '', // for the personal rhyme links the host can copy
+    now: Date.now(),
+  });
 }
 
 // Switch between the two modes, or start and stop the game in free mode.
@@ -602,16 +690,41 @@ async function hostDeleteCapture(body, env) {
   return json({ ok: true });
 }
 
+// Reset one activity, or everything. The game mode and which activities are open
+// always survive, so a reset never opens or closes anything by surprise.
+// - goat: the teams (with their progress and hints), captures, stats and the timer.
+//   Teams are shared with Christmas whispers: a running whispers game keeps its chains and
+//   team names, but its drivers have to join again.
+// - whispers / rhyme: that activity's data.
+// - all (also when no scope is given): all of the above.
+const RESET_PREFIXES = {
+  goat: ['team:', 'capture:', 'stats:', 'event:timer'],
+  whispers: ['whispers:', 'image:whispers:'],
+  rhyme: ['rhyme:', 'image:rhyme:'],
+};
+
 async function hostReset(body, env) {
   if (body.confirm !== 'RESET') return json({ error: 'Send {"confirm":"RESET"} to reset.' }, 400);
+  const scope = body.scope || 'all';
+  if (scope !== 'all' && !ACTIVITIES.includes(scope)) return json({ error: 'Unknown reset scope.' }, 400);
+  const scopes = scope === 'all' ? ACTIVITIES : [scope];
   const store = getStore(env);
   const game = await store.get('event:game'); // the mode (and in free mode, started or not) survives a reset
-  const keys = [...(await store.keys('team:')), ...(await store.keys('capture:')), ...(await store.keys('stats:')), ...(await store.keys('event:'))];
+
+  const keys = [];
+  for (const s of scopes) for (const prefix of RESET_PREFIXES[s]) keys.push(...(await store.keys(prefix)));
   for (const key of keys) await store.delete(key);
-  if (game) await store.put('event:game', { ...game, startedAt: game.running ? Date.now() : null });
-  recentMessages.clear();
-  await eventId(env); // a new id, so every browser clears its saved team and chats
-  return json({ ok: true, deleted: keys.length });
+
+  if (scopes.includes('goat')) {
+    if (game) await store.put('event:game', { ...game, startedAt: game.running ? Date.now() : null });
+    recentMessages.clear();
+  }
+  // A new id per reset activity, so its pages clear their saved team and conversations.
+  for (const s of scopes) {
+    await store.delete(`event:id:${s}`);
+    await eventId(env, s);
+  }
+  return json({ ok: true, scope, deleted: keys.length });
 }
 
 // --- Levels and the model ---

@@ -27,3 +27,8 @@ MODEL = "claude-haiku-4-5"
 #   CODES              - optional, comma-separated codes for levels 1-5
 #   DECOY              - optional, the goat's fake code on level 5 (default SNOWMAN)
 #   SIGNING_SECRET     - optional, any long random string
+#   GEMINI_API_KEY     - for Christmas whispers pictures (without it: placeholder pictures)
+#
+# Optional [vars] for Christmas whispers:
+#   GEMINI_IMAGE_MODEL = "gemini-3.1-flash-lite-image"
+#   WHISPER_ROUNDS = "5"

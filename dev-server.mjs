@@ -9,7 +9,7 @@
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker, { modelFor, guardModel } from './src/worker.js';
@@ -22,7 +22,7 @@ loadDotEnv(fileURLToPath(new URL('./.env', import.meta.url)));
 
 const port = Number(process.env.PORT || 8787);
 
-const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK', 'RATE_LIMIT_PER_MINUTE', 'HINT_MINUTES'];
+const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK', 'RATE_LIMIT_PER_MINUTE', 'HINT_MINUTES', 'GEMINI_API_KEY', 'GEMINI_IMAGE_MODEL', 'WHISPER_ROUNDS'];
 const env = {};
 for (const [key, value] of Object.entries(process.env)) {
   if (value && (SETTINGS.includes(key) || /^MODEL_LEVEL_\d+$/.test(key))) env[key] = value;
@@ -34,10 +34,43 @@ const dataDir = fileURLToPath(new URL('./data/', import.meta.url));
 const stateFile = join(dataDir, 'state.json');
 let saved = {};
 try { saved = JSON.parse(readFileSync(stateFile, 'utf8')); } catch { /* first run */ }
+// Pictures (Christmas whispers) are saved as files in data/images/, not in state.json.
+// The file name is the key with ":" swapped for "~", plus an extension from the content type.
+const imageDir = join(dataDir, 'images');
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+const TYPE = Object.fromEntries(Object.entries(EXT).map(([t, e]) => [e, t]));
+const fileOf = (key) => {
+  const base = key.replace(/:/g, '~');
+  if (!/^[A-Za-z0-9~_-]+$/.test(base)) return null;
+  try { return readdirSync(imageDir).find((f) => f.startsWith(base + '.')) || null; } catch { return null; }
+};
+const imageFiles = {
+  write(key, bytes, contentType) {
+    const base = key.replace(/:/g, '~');
+    if (!/^[A-Za-z0-9~_-]+$/.test(base)) throw new Error('Bad image key');
+    mkdirSync(imageDir, { recursive: true });
+    writeFileSync(join(imageDir, `${base}.${EXT[contentType] || 'bin'}`), bytes);
+  },
+  read(key) {
+    const file = fileOf(key);
+    if (!file) return null;
+    return { bytes: readFileSync(join(imageDir, file)), contentType: TYPE[extname(file).slice(1)] || 'application/octet-stream' };
+  },
+  delete(key) {
+    const file = fileOf(key);
+    if (file) rmSync(join(imageDir, file));
+  },
+  keys() {
+    try { return readdirSync(imageDir).map((f) => f.replace(/\.[^.]+$/, '').replace(/~/g, ':')); } catch { return []; }
+  },
+};
+
 env.STATE = createMemoryKV(saved, (data) => {
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(stateFile, JSON.stringify(data, null, 2));
-});
+}, imageFiles);
+
+const SITE_PAGES = { goat: 'index.html', whispers: 'whispers.html', rhyme: 'rhyme.html' };
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
@@ -58,7 +91,11 @@ createServer(async (req, res) => {
     return;
   }
 
-  const pages = { '/': 'index.html', '/host': 'host.html' };
+  // One server, three activities, each on its own subdomain: goat.…, whispers.… and rhyme.…
+  // The first part of the hostname picks the page for "/". Locally, /goat, /whispers and
+  // /rhyme work too. /host is the shared host page on every subdomain.
+  const site = SITE_PAGES[(req.headers.host || '').split('.')[0]] || SITE_PAGES.goat;
+  const pages = { '/': site, '/host': 'host.html', '/goat': SITE_PAGES.goat, '/whispers': SITE_PAGES.whispers, '/rhyme': SITE_PAGES.rhyme };
   const path = normalize(join(root, pages[url.pathname] || url.pathname));
   if (!path.startsWith(root)) { res.writeHead(403).end(); return; }
   try {

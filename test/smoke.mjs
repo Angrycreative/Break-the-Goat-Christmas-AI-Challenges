@@ -375,6 +375,52 @@ await test('host can delete a capture and reset the event', async () => {
   assert.equal((await host('game', { action: 'start' })).data.game.phase, 'playing');
 });
 
+await test('activities: the host opens and closes each one; a closed goat refuses play', async () => {
+  assert.deepEqual((await call('activities')).data.activities, { goat: true, whispers: true, rhyme: true });
+  const who = 'Team Stängd';
+  await call('join', { team: who });
+  assert.equal((await host('activities', { activity: 'goat', open: 'yes' })).status, 400);
+  const closed = await host('activities', { activity: 'goat', open: false });
+  assert.equal(closed.data.activities.goat, false);
+  assert.equal((await call('levels')).data.open, false);
+  const chat = await say(1, 'hello', who);
+  assert.equal(chat.status, 403);
+  assert.equal(chat.data.code, 'closed');
+  assert.equal((await call('guess', { team: who, level: 1, guess: 'tinsel' })).data.code, 'closed');
+  assert.equal((await call('join', { team: who })).status, 200); // joining is shared, so it stays open
+  await host('activities', { activity: 'goat', open: true });
+  assert.equal((await say(1, 'hello', who)).status, 200);
+});
+
+await test('reset per activity: the goat reset removes teams but keeps switches and mode; whispers keeps its chains', async () => {
+  const who = 'Team Kvar';
+  await call('join', { team: who });
+  await call('guess', { team: who, level: 1, guess: 'tinsel' });
+  await host('activities', { activity: 'whispers', open: false });
+  const goatId = (await call('levels')).data.eventId;
+  assert.equal((await host('reset', { confirm: 'RESET', scope: 'nonsense' })).status, 400);
+
+  const goat = await host('reset', { confirm: 'RESET', scope: 'goat' });
+  assert.equal(goat.data.scope, 'goat');
+  const again = (await call('join', { team: who })).data;
+  assert.equal(again.isNew, true); // the team is gone, so joining makes a fresh one
+  assert.deepEqual(again.team.solved, []);
+  assert.equal((await call('activities')).data.activities.whispers, false); // switches survive
+  assert.notEqual((await call('levels')).data.eventId, goatId);
+  const stale = await call('chat', { team: who, level: 1, messages: [{ role: 'user', content: 'hi' }] }, { 'x-access-code': 'jul2026', 'x-event-id': 'goat:' + goatId });
+  assert.equal(stale.data.code, 'event_reset');
+
+  await host('reset', { confirm: 'RESET', scope: 'all' });
+  assert.equal((await call('join', { team: who })).data.isNew, true);
+  await host('activities', { activity: 'whispers', open: true });
+});
+
+await test('the goat keeps the event id saved before activities existed', async () => {
+  const e = { ...env, STATE: createMemoryKV({ 'event:id': JSON.stringify('legacy-id') }) };
+  const res = await worker.fetch(new Request('http://x/api/levels'), e);
+  assert.equal((await res.json()).eventId, 'legacy-id');
+});
+
 await test('host page is off when HOST_CODE is not set', async () => {
   const res = await worker.fetch(new Request('http://x/api/host/state', { method: 'POST', body: '{}' }), { ...env, HOST_CODE: '' });
   assert.equal(res.status, 403);

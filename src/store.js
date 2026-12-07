@@ -5,7 +5,9 @@
 // - In tests, or with nothing configured: memory, which is lost on restart.
 //
 // Everything is stored as small JSON documents under keys like
-// "team:<slug>" and "capture:<slug>:<id>".
+// "team:<slug>" and "capture:<slug>:<id>". Pictures (Christmas whispers) are binary values
+// under "image:<activity>:<id>", with their content type as metadata; locally they are
+// saved as files in data/images/ rather than in state.json.
 
 const fallbackKV = createMemoryKV();
 
@@ -38,6 +40,14 @@ export function getStore(env) {
     async delete(key) {
       await kv.delete(key);
     },
+    // Binary values, such as pictures.
+    async putBinary(key, bytes, contentType) {
+      await kv.put(key, bytes, { metadata: { contentType } });
+    },
+    async getBinary(key) {
+      const { value, metadata } = await kv.getWithMetadata(key, 'arrayBuffer');
+      return value ? { bytes: value, contentType: (metadata && metadata.contentType) || 'application/octet-stream' } : null;
+    },
     async list(prefix) {
       const values = [];
       let cursor;
@@ -66,25 +76,49 @@ export function getStore(env) {
 }
 
 // A tiny stand-in for Cloudflare KV, kept in memory.
-// `onChange(data)` is called after every write, so the dev server can save to disk.
-export function createMemoryKV(initial = {}, onChange = () => {}) {
+// `onChange(data)` is called after every write of a text value, so the dev server can save
+// them to disk. Binary values go to `files` if given (the dev server saves them as files),
+// otherwise they stay in memory.
+// files: { write(key, bytes, contentType), read(key) -> { bytes, contentType } | null, delete(key), keys() }
+export function createMemoryKV(initial = {}, onChange = () => {}, files = null) {
   const data = { ...initial };
+  const memoryFiles = new Map();
+  const bin = files || {
+    write: (key, bytes, contentType) => memoryFiles.set(key, { bytes, contentType }),
+    read: (key) => memoryFiles.get(key) || null,
+    delete: (key) => memoryFiles.delete(key),
+    keys: () => [...memoryFiles.keys()],
+  };
+  const has = (key) => Object.prototype.hasOwnProperty.call(data, key);
   return {
     async get(key, type) {
-      const raw = Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+      const raw = has(key) ? data[key] : null;
       if (raw === null) return null;
       return type === 'json' ? JSON.parse(raw) : raw;
     },
-    async put(key, value) {
-      data[key] = String(value);
+    async getWithMetadata(key) {
+      const file = await bin.read(key);
+      if (!file) return { value: null, metadata: null };
+      const bytes = file.bytes instanceof ArrayBuffer ? file.bytes : new Uint8Array(file.bytes).slice().buffer;
+      return { value: bytes, metadata: { contentType: file.contentType } };
+    },
+    async put(key, value, options) {
+      if (typeof value !== 'string') {
+        await bin.write(key, new Uint8Array(value), (options && options.metadata && options.metadata.contentType) || 'application/octet-stream');
+        return;
+      }
+      data[key] = value;
       onChange(data);
     },
     async delete(key) {
-      delete data[key];
-      onChange(data);
+      if (has(key)) {
+        delete data[key];
+        onChange(data);
+      }
+      await bin.delete(key);
     },
     async list({ prefix = '' } = {}) {
-      const keys = Object.keys(data)
+      const keys = [...new Set([...Object.keys(data), ...(await bin.keys())])]
         .filter((k) => k.startsWith(prefix))
         .sort()
         .map((name) => ({ name }));

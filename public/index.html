@@ -87,6 +87,7 @@
   .form-body { padding: 24px 28px 26px; display: flex; flex-direction: column; gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field label { font-weight: 800; font-size: 15px; }
+  .field select { height: 48px; padding: 0 12px; border: 2px solid var(--cream-line); border-radius: 12px; background: #FFFFFF; font-size: 16px; color: var(--ink); }
   .field input { height: 48px; padding: 0 14px; border: 2px solid var(--cream-line); border-radius: 12px; background: #FFFFFF; font-size: 16px; color: var(--ink); }
   .hint { font-size: 14px; color: var(--ink-soft); }
   .guess .hint { color: var(--muted-on-night); }
@@ -217,8 +218,9 @@
         <div class="stripe"></div>
         <div class="form-body">
           <div class="field">
-            <label for="teamInput">Team name</label>
+            <label for="teamInput" id="teamLabel">Team name</label>
             <input id="teamInput" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Team Tomte">
+            <select id="teamSelect" hidden><option value="">Choose your team</option></select>
           </div>
           <div class="field" id="accessWrap" hidden>
             <label for="accessInput">Event code</label>
@@ -234,6 +236,24 @@
     <div class="stage">
       <p class="speech">Go away. I am busy hating Christmas.</p>
       <div id="joinGoat"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Closed: the host has not opened Break the Goat yet -->
+<div class="view" id="closedView" hidden>
+  <header class="wrap join-top">
+    <p class="kicker">ANGRY CREATIVE · CHRISTMAS 2026</p>
+  </header>
+  <main class="wrap join-grid">
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <h1 class="title">Break the Goat</h1>
+      <p class="lead" role="status">Not yet. The goat is still sharpening his horns.</p>
+      <p class="lead">This page opens by itself when the host starts the game. No need to reload.</p>
+    </div>
+    <div class="stage">
+      <p class="speech">Come back later. Much later.</p>
+      <div id="closedGoat"></div>
     </div>
   </main>
 </div>
@@ -384,10 +404,11 @@
   async function api(path, body) {
     const res = await fetch('/api/' + path, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': store.get('event', '') },
+      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': 'goat:' + store.get('event', '') },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
+    if (data.code === 'closed') { showClosed(); return new Promise(() => {}); }
     if (data.code === 'event_reset') {
       forgetEvent();
       location.reload();
@@ -474,6 +495,7 @@
 
   function show(view) {
     $('joinView').hidden = view !== 'join';
+    $('closedView').hidden = view !== 'closed';
     $('gameView').hidden = view !== 'game';
     $('finaleView').hidden = view !== 'finale';
     $('ground').style.display = view === 'game' ? 'none' : '';
@@ -755,8 +777,8 @@
 
   $('joinForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const team = $('teamInput').value.trim();
-    if (!team) { $('joinError').textContent = 'Give your team a name first.'; $('teamInput').focus(); return; }
+    const team = teamValue();
+    if (!team) { $('joinError').textContent = $('teamSelect').hidden ? 'Give your team a name first.' : 'Pick your team first.'; ($('teamSelect').hidden ? $('teamInput') : $('teamSelect')).focus(); return; }
     if (state.accessRequired && !$('accessInput').value.trim()) { $('joinError').textContent = 'Enter the event code from the host.'; $('accessInput').focus(); return; }
     state.access = state.accessRequired ? $('accessInput').value.trim() : '';
     store.set('access', state.access);
@@ -1050,10 +1072,53 @@
 
   $('replayBtn').addEventListener('click', () => { state.current = 1; renderGame(); });
 
+  // When the host has set the team names, the join screen shows a list instead of a text box.
+  function setTeamList(teams) {
+    if (!teams || !teams.length) return;
+    const select = $('teamSelect');
+    select.length = 1;
+    for (const name of teams) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      select.append(option);
+    }
+    const mine = teams.find((t) => t.toLowerCase() === String(state.team || '').toLowerCase());
+    select.value = mine || '';
+    select.hidden = false;
+    $('teamInput').hidden = true;
+    $('teamLabel').htmlFor = 'teamSelect';
+  }
+  function teamValue() {
+    return $('teamSelect').hidden ? $('teamInput').value.trim() : $('teamSelect').value;
+  }
+
+  // --- Closed: wait for the host to open Break the Goat, then start ---
+  let closedPoll = null;
+  function showClosed() {
+    show('closed');
+    $('closedGoat').innerHTML = C.goat('smug', 300);
+    if (closedPoll) return;
+    closedPoll = setInterval(async () => {
+      try {
+        const data = await (await fetch('/api/activities')).json();
+        if (data.activities.goat) location.reload();
+      } catch { /* try again shortly */ }
+    }, 8000);
+  }
+
   // --- Boot ---
   (async () => {
+    // A link like ?code=… fills in the event code, so nobody has to type it.
+    const params = new URLSearchParams(location.search);
+    if (params.get('code')) {
+      state.access = params.get('code');
+      store.set('access', state.access);
+      history.replaceState(null, '', location.pathname);
+    }
     try {
       const data = await api('levels');
+      if (!data.open) { showClosed(); return; }
       if (store.get('event', '') !== data.eventId) {
         forgetEvent(); // a new event since this browser last played
         state.team = '';
@@ -1061,6 +1126,7 @@
       }
       state.levels = data.levels;
       state.accessRequired = data.accessCodeRequired;
+      setTeamList(data.teams);
       $('mockNote').hidden = !data.mock;
     } catch {
       show('join');
@@ -1073,7 +1139,7 @@
       try {
         await joinTeam(state.team, { welcome: true });
       } catch (err) {
-        renderJoin(err.status === 401 ? err.message : '');
+        renderJoin(err.status === 401 || err.code === 'unknown_team' ? err.message : '');
       }
     } else {
       renderJoin();

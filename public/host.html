@@ -103,10 +103,63 @@
   .timer-controls label { font-size: 15px; color: var(--muted-on-night); }
   .timer-controls input { width: 80px; height: 38px; padding: 0 10px; border: 2px solid var(--night-line); border-radius: 10px; background: var(--night); color: var(--cream); }
   td.stuck { font-size: 14px; }
+  .wh-panel { margin-bottom: 12px; }
+  .row-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+  .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+  .setup-card { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--night-line); border-radius: 16px; padding: 16px 18px; background: var(--night-2); }
+  .setup-card h3 { font-family: var(--heading); font-weight: 600; font-size: 19px; }
+  .setup-card label { font-size: 15px; color: var(--muted-on-night); }
+  .setup-card textarea { width: 100%; padding: 10px 12px; border: 2px solid var(--night-line); border-radius: 10px; background: var(--night); color: var(--cream); font: inherit; resize: vertical; }
+  .setup-card input[type=file] { color: var(--cream); max-width: 100%; }
+  #teamsNote { margin: 10px 0; }
+  .team-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+  .team-card .body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .team-card h3 { font-family: var(--heading); font-weight: 700; font-size: 18px; }
+  .team-card .roles { font-size: 13px; color: var(--ink-soft); }
+  .team-card ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .team-card li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+  .team-card li .role { color: var(--ink-soft); }
+  .team-card select { font: inherit; font-size: 13px; max-width: 120px; border: 1px solid var(--cream-line); border-radius: 8px; background: #FFFFFF; color: var(--ink); padding: 2px 4px; }
+  td.about { font-size: 14px; max-width: 360px; }
+  td .small { font-size: 13px; }
+  .gift-tag { position: relative; align-self: center; width: min(820px, 100%); background: var(--cream); color: var(--ink); border-radius: 28px; padding: 48px 56px 40px; box-shadow: 0 18px 40px rgba(0,0,0,.4); border-top: 18px solid var(--red); }
+  .gift-tag .hole { position: absolute; top: 18px; left: 26px; width: 22px; height: 22px; border-radius: 50%; background: var(--night); box-shadow: 0 0 0 4px var(--gold); }
+  .rhyme-text { white-space: pre-line; font-family: var(--heading); font-weight: 500; font-size: clamp(22px, 2.8vw, 38px); line-height: 1.45; }
+  .gift-tag .reveal { margin-top: 26px; padding-top: 18px; border-top: 2px dashed var(--cream-line); font-family: var(--heading); font-weight: 700; font-size: clamp(20px, 2.4vw, 32px); color: var(--red-dark); }
+  @media (max-width: 700px) { .gift-tag { padding: 36px 22px 28px; } }
+  .wh-status { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .wh-status li { border-radius: 999px; padding: 5px 12px; font-size: 14px; background: var(--night-2); border: 1px solid var(--night-line); }
+  .wh-status li.done { border-color: var(--gold); color: var(--gold); }
+  .wh-status li.drawing { border-color: #8FD1A6; color: #8FD1A6; }
+  .chains { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+  .chain .body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .chain h3 { font-family: var(--heading); font-weight: 700; font-size: 18px; }
+  .chain-step { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; font-size: 14px; }
+  .chain-step img, .chain-step .noimg { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: #EFE3CB; }
+  .chain-step.hidden-step { opacity: .45; }
+  .chain-step .who { font-weight: 800; }
+  .chain-step button { margin-top: 4px; }
+  .chain .award { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 700; }
+  .wh-slide { display: flex; align-items: center; gap: 32px; width: 100%; }
+  .wh-slide img { width: min(58vh, 46vw); height: auto; aspect-ratio: 1; border-radius: 22px; background: #EFE3CB; flex: none; }
+  .wh-slide .words, .wh-compare .words { font-family: var(--heading); font-weight: 600; font-size: clamp(24px, 3vw, 40px); line-height: 1.3; }
+  .wh-slide .label, .wh-compare .label { color: var(--muted-on-night); font-size: clamp(16px, 1.6vw, 22px); margin-bottom: 8px; }
+  .wh-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; width: 100%; }
+  .wh-compare img { width: 100%; max-width: 58vh; aspect-ratio: 1; border-radius: 22px; }
+  @media (max-width: 700px) { .wh-slide, .wh-compare { flex-direction: column; grid-template-columns: 1fr; } .wh-slide img { width: 80vw; } }
   .danger { border: 2px dashed var(--night-line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
   .danger h2 { font-family: var(--heading); font-weight: 600; font-size: 19px; }
   .danger p { color: var(--muted-on-night); font-size: 15px; }
   .danger form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .danger select { height: 44px; padding: 0 10px; border: 2px solid var(--night-line); border-radius: 10px; background: var(--night); color: var(--cream); max-width: 100%; }
+  .activities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .activity { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--night-line); border-radius: 16px; padding: 14px 18px; background: var(--night-2); }
+  .activity.open { border-color: var(--gold); }
+  .activity h3 { font-family: var(--heading); font-weight: 600; font-size: 19px; }
+  .activity .state { font-size: 15px; color: var(--muted-on-night); }
+  .activity.open .state { color: var(--gold); font-weight: 700; }
+  .activity .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .activity a { color: var(--muted-on-night); font-size: 14px; overflow-wrap: anywhere; }
   .danger input { height: 44px; padding: 0 12px; border: 2px solid var(--night-line); border-radius: 10px; background: var(--night); color: var(--cream); width: 200px; }
 
   /* Presentation */
@@ -171,9 +224,78 @@
 </section>
 
 <main class="wrap" id="hostView" hidden>
+  <section aria-labelledby="actTitle">
+    <div class="section-title"><h2 id="actTitle">Activities</h2></div>
+    <div class="activities" id="activities"></div>
+    <p class="status" style="margin-top: 8px">A closed activity shows "Not yet. The goat is still sharpening his horns." and nothing else. Its page opens by itself when you open it here.</p>
+  </section>
+
+  <section aria-labelledby="teamsTitle">
+    <div class="section-title">
+      <h2 id="teamsTitle">Teams</h2>
+      <div class="row-buttons">
+        <button class="btn btn-outline btn-small" type="button" id="copyTeams">Copy the teams for Meet</button>
+        <button class="btn btn-outline btn-small" type="button" id="downloadTeams">Download teams (CSV)</button>
+      </div>
+    </div>
+    <div class="setup-grid">
+      <form class="setup-card" id="teamNamesForm" novalidate>
+        <h3>1. Team names</h3>
+        <p class="status">One per line. Once saved, players pick their team from a list on the whispers and goat pages, so nobody can make a stray team with a typo.</p>
+        <label for="teamNames" class="sr">Team names, one per line</label>
+        <textarea id="teamNames" rows="6"></textarea>
+        <div class="timer-controls">
+          <label for="teamCount">Number of teams</label>
+          <input id="teamCount" type="number" min="2" max="30" value="5">
+          <button class="btn btn-outline btn-small" type="button" id="suggestTeams">Suggest names</button>
+          <button class="btn btn-gold btn-small" type="submit">Save team names</button>
+        </div>
+      </form>
+      <div class="setup-card">
+        <h3>2. People</h3>
+        <p class="status">Upload a CSV with a name and a role on each line, for example from a spreadsheet. A header row (Name, Role) is fine; commas or semicolons both work. The list stays on the host page: players never see it.</p>
+        <label for="peopleFile">CSV file with names and roles</label>
+        <input id="peopleFile" type="file" accept=".csv,text/csv,text/plain">
+        <p class="status" id="peopleSummary" aria-live="polite"></p>
+        <div class="timer-controls">
+          <button class="btn btn-gold btn-small" type="button" id="assignTeams">Assign to teams</button>
+        </div>
+        <p class="status">Assigning spreads every role evenly: each team gets about the same number of people, and of developers, CSMs and so on. Run it again for a different mix, or move people by hand below.</p>
+      </div>
+    </div>
+    <p class="status" id="teamsNote" aria-live="polite"></p>
+    <div class="team-cards" id="teamCards"></div>
+  </section>
+
+  <section aria-labelledby="whTitle">
+    <div class="section-title">
+      <h2 id="whTitle">Christmas whispers</h2>
+      <button class="btn btn-gold" type="button" id="presentChains" disabled>Present chains</button>
+    </div>
+    <div class="timer-panel wh-panel">
+      <div>
+        <p class="clock" id="whClock"></p>
+        <p class="status" id="whNote" aria-live="polite"></p>
+      </div>
+      <form class="timer-controls" id="whSetup" hidden>
+        <label for="whRounds">Rounds</label>
+        <input id="whRounds" type="number" min="1" max="20" value="5">
+        <label for="whMinutes">Minutes per round</label>
+        <input id="whMinutes" type="number" min="1" max="60" value="4">
+        <button class="btn btn-gold btn-small" type="submit">Start round 1</button>
+      </form>
+      <div class="timer-controls" id="whPlaying" hidden>
+        <button class="btn btn-outline btn-small" type="button" id="whAddTime">+1 minute</button>
+        <button class="btn btn-gold btn-small" type="button" id="whNext">Next round</button>
+      </div>
+    </div>
+    <ul class="wh-status" id="whStatus" aria-label="This round, per team"></ul>
+    <div class="chains" id="chains"></div>
+  </section>
+
   <section class="timer-panel" aria-labelledby="timerTitle">
     <div>
-      <h2 id="timerTitle">The game</h2>
+      <h2 id="timerTitle">Break the Goat</h2>
       <p class="clock" id="clock" aria-live="polite"></p>
       <p class="status" id="clockNote"></p>
     </div>
@@ -240,10 +362,46 @@
     <p class="status" id="capEmpty" hidden>No captures yet. Teams can press "Capture" under any goat reply.</p>
   </section>
 
+  <section aria-labelledby="rhTitle">
+    <div class="section-title">
+      <h2 id="rhTitle">Julklappsrim</h2>
+      <button class="btn btn-gold" type="button" id="presentRhymes" disabled>Present rhymes</button>
+    </div>
+    <div class="timer-panel wh-panel">
+      <div>
+        <p class="clock" id="rhClock"></p>
+        <p class="status" id="rhNote" aria-live="polite"></p>
+      </div>
+      <div class="timer-controls">
+        <button class="btn btn-gold btn-small" type="button" id="rhDraw">Draw secret santas</button>
+        <button class="btn btn-outline btn-small" type="button" id="rhUndraw">Undo the draw</button>
+        <button class="btn btn-outline btn-small" type="button" id="rhLock">Lock the draw</button>
+        <button class="btn btn-gold btn-small" type="button" id="rhOpen">Open writing</button>
+        <button class="btn btn-outline btn-small" type="button" id="rhClose">Close writing</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Name</th><th scope="col">About</th><th scope="col">Secret santa for</th><th scope="col">Rhyme</th><th scope="col">Personal link</th></tr></thead>
+          <tbody id="rhPeople"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="rhEmpty">Nobody has signed up yet. Share the link on Slack: it is in the Activities section above.</p>
+    </div>
+  </section>
+
   <section class="danger" aria-labelledby="resetTitle">
-    <h2 id="resetTitle">Reset the event</h2>
-    <p>Deletes every team and every capture. Use it after testing, before the real event starts.</p>
+    <h2 id="resetTitle">Reset</h2>
+    <p>Use it after testing, before the real event starts. Which activities are open, and the goat's game mode, always stay as they are.</p>
     <form id="resetForm">
+      <label for="resetScope" class="sr">What to reset</label>
+      <select id="resetScope">
+        <option value="goat">Break the Goat: teams, progress, hints, captures, stats and the timer</option>
+        <option value="whispers">Christmas whispers: all chains and pictures</option>
+        <option value="rhyme">Julklappsrim: all registrations, the draw and the rhymes</option>
+        <option value="all">Everything: all three activities</option>
+      </select>
       <label for="resetInput" class="sr">Type RESET to confirm</label>
       <input id="resetInput" type="text" placeholder="Type RESET" autocomplete="off">
       <button class="btn btn-small btn-red" type="submit">Reset everything</button>
@@ -265,6 +423,39 @@
     <button class="btn btn-outline btn-small" type="button" id="presentPrev">Previous</button>
     <span class="count" id="presentCount"></span>
     <button class="btn btn-gold btn-small" type="button" id="presentNext">Next</button>
+  </nav>
+</div>
+
+<div class="present" id="chainView" hidden role="dialog" aria-modal="true" aria-labelledby="chainWho">
+  <div class="present-top">
+    <div><p class="who" id="chainWho"></p><p class="lvl" id="chainSub"></p></div>
+    <button class="btn btn-outline btn-small" type="button" id="chainClose">Close (Esc)</button>
+  </div>
+  <div class="present-body" id="chainStage" aria-live="polite"></div>
+  <nav class="present-nav" aria-label="Slides">
+    <button class="btn btn-outline btn-small" type="button" id="chainPrev">Previous</button>
+    <span class="count" id="chainCount"></span>
+    <button class="btn btn-gold btn-small" type="button" id="chainNext">Next</button>
+  </nav>
+</div>
+
+<div class="present" id="rhymeView" hidden role="dialog" aria-modal="true" aria-labelledby="rhymeWho">
+  <div class="present-top">
+    <div><p class="who" id="rhymeWho">Who is this rhyme for?</p><p class="lvl">Guess out loud or in the chat. Press Reveal (or R) to find out.</p></div>
+    <button class="btn btn-outline btn-small" type="button" id="rhymeClose">Close (Esc)</button>
+  </div>
+  <div class="present-body">
+    <div class="gift-tag">
+      <span class="hole" aria-hidden="true"></span>
+      <p class="rhyme-text" id="rhymeText"></p>
+      <p class="reveal" id="rhymeReveal" aria-live="polite" hidden></p>
+    </div>
+  </div>
+  <nav class="present-nav" aria-label="Slides">
+    <button class="btn btn-outline btn-small" type="button" id="rhymePrev">Previous</button>
+    <button class="btn btn-gold btn-small" type="button" id="rhymeRevealBtn">Reveal</button>
+    <span class="count" id="rhymeCount"></span>
+    <button class="btn btn-gold btn-small" type="button" id="rhymeNext">Next</button>
   </nav>
 </div>
 
@@ -512,6 +703,511 @@
   $('timerAdd').addEventListener('click', () => gameAction('timer', { action: 'add', minutes: 5 }));
   $('timerStop').addEventListener('click', () => { if (confirm('Stop the timer? Play stops until you start it again.')) gameAction('timer', { action: 'stop' }); });
 
+  // --- Activities: open or closed, each on its own subdomain ---
+  const ACTIVITY_INFO = [
+    { key: 'goat', name: 'Break the Goat', sub: 'goat' },
+    { key: 'whispers', name: 'Christmas whispers', sub: 'whispers' },
+    { key: 'rhyme', name: 'Julklappsrim', sub: 'rhyme' },
+  ];
+  function activityUrl(sub) {
+    const parts = location.hostname.split('.');
+    // On goat.example.dev, link to whispers.example.dev; locally, use /whispers.
+    if (parts.length > 2) return location.protocol + '//' + [sub, ...parts.slice(1)].join('.') + (location.port ? ':' + location.port : '') + '/';
+    return location.origin + '/' + sub;
+  }
+  function renderActivities() {
+    const box = $('activities');
+    box.textContent = '';
+    const acts = state.activities || {};
+    for (const a of ACTIVITY_INFO) {
+      const open = Boolean(acts[a.key]);
+      const card = el('div', 'activity' + (open ? ' open' : ''));
+      card.append(el('h3', '', a.name), el('p', 'state', open ? 'Open' : 'Closed'));
+      const row = el('div', 'row');
+      const btn = el('button', 'btn btn-small ' + (open ? 'btn-outline' : 'btn-gold'), open ? 'Close it' : 'Open it');
+      btn.type = 'button';
+      btn.addEventListener('click', async () => {
+        try {
+          const data = await api('activities', { activity: a.key, open: !open });
+          state.activities = data.activities;
+          renderActivities();
+        } catch (err) { setStatus(err.message); }
+      });
+      const link = el('a', '', activityUrl(a.sub));
+      link.href = activityUrl(a.sub);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      row.append(btn, link);
+      card.append(row);
+      box.append(card);
+    }
+  }
+
+  // --- Christmas whispers ---
+  // The host starts round 1, moves on when ready, and steps through the chains at the end.
+  const STATUS_TEXT = { waiting: 'writing…', drawing: 'drawing…', done: 'done', refused: 'try again' };
+
+  function renderWhispers(force) {
+    const w = state.whispers;
+    if (!w) return;
+    const key = JSON.stringify(w);
+    if (!force && key === state.whispersKey) { tickWhispers(); return; }
+    state.whispersKey = key;
+    const g = w.game;
+    $('whSetup').hidden = g.status !== 'setup';
+    $('whPlaying').hidden = g.status !== 'playing';
+    $('presentChains').disabled = !w.chains.some((c) => c.steps.some((st) => st.picture));
+    if (g.status === 'setup') {
+      const n = w.teamsReady.length;
+      const rounds = $('whRounds');
+      if (document.activeElement !== rounds) { rounds.max = Math.max(1, n); rounds.value = Math.max(1, Math.min(5, n)); }
+      $('whClock').textContent = 'Not started';
+      $('whNote').textContent = n < 2
+        ? 'Whispers needs at least 2 teams. ' + (n ? 'Joined so far: ' + w.teamsReady.join(', ') + '.' : 'No teams yet.')
+        : n + ' teams will play: ' + w.teamsReady.join(', ') + '. Teams that join after you start will watch from the side.';
+    } else if (g.status === 'done') {
+      $('whClock').textContent = 'All rounds done';
+      $('whNote').textContent = 'Save the reveal for the end of the afternoon: press "Present chains".';
+    } else {
+      $('whNext').textContent = g.round + 1 < g.rounds ? 'Next round' : 'Finish the game';
+    }
+    const list = $('whStatus');
+    list.textContent = '';
+    for (const t of w.current) {
+      const li = el('li', t.status, t.name + ': ' + (STATUS_TEXT[t.status] || t.status));
+      list.append(li);
+    }
+    renderChains();
+    tickWhispers();
+  }
+
+  function tickWhispers() {
+    const g = state.whispers && state.whispers.game;
+    if (!g || g.status !== 'playing') return;
+    const left = Math.ceil((g.roundEndsAt - Date.now() - state.clockOffset) / 1000);
+    const done = state.whispers.current.filter((t) => t.status === 'done').length;
+    $('whClock').textContent = 'Round ' + (g.round + 1) + ' of ' + g.rounds + ' · ' + (left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : "time's up");
+    $('whNote').textContent = done + ' of ' + state.whispers.current.length + ' teams done. Move on when you are ready: teams that have not sent anything are skipped.';
+  }
+  setInterval(tickWhispers, 1000);
+
+  function renderChains() {
+    const box = $('chains');
+    box.textContent = '';
+    const w = state.whispers;
+    for (const chain of w.chains) {
+      const card = el('article', 'card chain');
+      card.append(el('div', 'stripe'));
+      const body = el('div', 'body');
+      body.append(el('h3', '', 'Chain ' + (chain.chain + 1) + ', started by ' + chain.steps[0].team));
+      for (const st of chain.steps) {
+        const row = el('div', 'chain-step' + (st.hidden ? ' hidden-step' : ''));
+        if (st.picture) { const img = el('img'); img.src = st.picture; img.alt = ''; row.append(img); } else row.append(el('span', 'noimg'));
+        const text = el('div');
+        text.append(el('span', 'who', st.team + ': '));
+        text.append(document.createTextNode(st.text || (st.status === 'skipped' ? '(skipped)' : '(' + (STATUS_TEXT[st.status] || st.status) + ')')));
+        if (st.text || st.picture) {
+          const hide = el('button', 'btn btn-small btn-quiet', st.hidden ? 'Show in the reveal' : 'Hide from the reveal');
+          hide.type = 'button';
+          hide.style.display = 'block';
+          hide.addEventListener('click', () => whispersAction({ action: 'hide', chain: chain.chain, round: st.round, hidden: !st.hidden }));
+          text.append(hide);
+        }
+        row.append(text);
+        body.append(row);
+      }
+      const award = el('label', 'award');
+      const radio = el('input');
+      radio.type = 'checkbox';
+      radio.checked = w.game.award === chain.chain;
+      radio.addEventListener('change', () => whispersAction({ action: 'award', chain: radio.checked ? chain.chain : null }));
+      award.append(radio, document.createTextNode('Most lost in translation'));
+      body.append(award);
+      card.append(body);
+      box.append(card);
+    }
+  }
+
+  async function whispersAction(body) {
+    try {
+      state.whispers = await api('whispers', body);
+      renderWhispers(true);
+    } catch (err) { $('whNote').textContent = err.message; }
+  }
+  $('whSetup').addEventListener('submit', (e) => {
+    e.preventDefault();
+    whispersAction({ action: 'start', rounds: Number($('whRounds').value), minutes: Number($('whMinutes').value) });
+  });
+  $('whAddTime').addEventListener('click', () => whispersAction({ action: 'add-time', minutes: 1 }));
+  $('whNext').addEventListener('click', () => {
+    const waiting = state.whispers.current.filter((t) => t.status !== 'done').map((t) => t.name);
+    if (waiting.length && !confirm('Not done yet: ' + waiting.join(', ') + '. Move on anyway? Their step is skipped.')) return;
+    whispersAction({ action: 'next', minutes: Number($('whMinutes').value) || 4 });
+  });
+
+  // The reveal: each chain from the first sentence to the last picture, then the two side by side.
+  // Hidden steps are left out. A skipped step gets a line of its own.
+  function chainSlides() {
+    const slides = [];
+    for (const chain of state.whispers.chains) {
+      const shown = chain.steps.filter((st) => !st.hidden);
+      const withPic = shown.filter((st) => st.picture);
+      if (!withPic.length) continue;
+      const title = 'Chain ' + (chain.chain + 1);
+      shown.forEach((st, i) => {
+        const before = shown.slice(0, i).some((x) => x.picture);
+        slides.push({ title, sub: 'Started by ' + chain.steps[0].team, step: st, first: !before });
+      });
+      const first = shown.find((st) => st.text);
+      const last = withPic[withPic.length - 1];
+      if (first && last && last !== first) slides.push({ title, sub: 'From the first sentence to the last picture', compare: { first, last } });
+    }
+    return slides;
+  }
+
+  function stepNode(st, first) {
+    const wrap = el('div', 'wh-slide');
+    const words = el('div');
+    if (st.status === 'skipped' || !st.text) {
+      words.append(el('p', 'words', st.team + ' was too busy eating pepparkakor.'));
+    } else {
+      words.append(el('p', 'label', first ? st.team + ' wrote:' : st.team + ' saw that and wrote:'));
+      words.append(el('p', 'words', '"' + st.text + '"'));
+    }
+    if (st.picture) { const img = el('img'); img.src = st.picture; img.alt = 'The picture drawn from ' + st.team + '\'s sentence'; wrap.append(img); }
+    wrap.append(words);
+    return wrap;
+  }
+
+  function compareNode(cmp) {
+    const wrap = el('div', 'wh-compare');
+    const a = el('div');
+    a.append(el('p', 'label', 'It started as:'), el('p', 'words', '"' + cmp.first.text + '"'));
+    const b = el('div');
+    const img = el('img');
+    img.src = cmp.last.picture;
+    img.alt = 'The last picture of the chain';
+    b.append(el('p', 'label', 'And ended up as:'), img);
+    wrap.append(a, b);
+    return wrap;
+  }
+
+  function renderChainSlide() {
+    const slide = state.chainDeck[state.chainIndex];
+    $('chainWho').textContent = slide.title;
+    $('chainSub').textContent = slide.sub;
+    const stage = $('chainStage');
+    stage.textContent = '';
+    stage.append(slide.compare ? compareNode(slide.compare) : stepNode(slide.step, slide.first));
+    $('chainCount').textContent = (state.chainIndex + 1) + ' of ' + state.chainDeck.length;
+    $('chainPrev').disabled = state.chainIndex === 0;
+    $('chainNext').textContent = state.chainIndex === state.chainDeck.length - 1 ? 'Finish' : 'Next';
+  }
+  function closeChains() { $('chainView').hidden = true; $('presentChains').focus(); }
+  $('presentChains').addEventListener('click', () => {
+    state.chainDeck = chainSlides(); // a snapshot, so refreshes do not move the slides
+    if (!state.chainDeck.length) return;
+    state.chainIndex = 0;
+    $('chainView').hidden = false;
+    renderChainSlide();
+    $('chainNext').focus();
+  });
+  $('chainClose').addEventListener('click', closeChains);
+  $('chainPrev').addEventListener('click', () => { if (state.chainIndex > 0) { state.chainIndex--; renderChainSlide(); } });
+  $('chainNext').addEventListener('click', () => {
+    if (state.chainIndex < state.chainDeck.length - 1) { state.chainIndex++; renderChainSlide(); } else closeChains();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('chainView').hidden) return;
+    if (e.key === 'Escape') closeChains();
+    if (e.key === 'ArrowRight') $('chainNext').click();
+    if (e.key === 'ArrowLeft') $('chainPrev').click();
+  });
+
+  // --- Teams: names, people and who is in which team ---
+  const SUGGESTED_TEAMS = ['Team Tomte', 'Team Pepparkaka', 'Team Glögg', 'Team Lussekatt', 'Team Julbock', 'Team Tinsel',
+    'Team Mistletoe', 'Team Snowflake', 'Team Reindeer', 'Team Gingerbread', 'Team Candle', 'Team Sledge'];
+
+  function renderRoster(force) {
+    const r = state.roster;
+    if (!r) return;
+    const key = JSON.stringify(r);
+    if (!force && key === state.rosterKey) return;
+    state.rosterKey = key;
+    if (document.activeElement !== $('teamNames') && (force || !state.rosterTyped)) $('teamNames').value = r.teams.join('\n');
+    const roles = roleCounts(r.people);
+    $('peopleSummary').textContent = r.people.length
+      ? r.people.length + ' people: ' + roles.map(([role, n]) => n + ' ' + role).join(', ') + '.'
+      : 'No people uploaded yet.';
+    $('assignTeams').disabled = !r.people.length || !r.teams.length;
+    $('copyTeams').disabled = $('downloadTeams').disabled = !r.people.some((p) => p.team);
+
+    const box = $('teamCards');
+    box.textContent = '';
+    const groups = [...r.teams.map((t) => [t, r.people.map((p, i) => ({ ...p, i })).filter((p) => p.team === t)])];
+    const loose = r.people.map((p, i) => ({ ...p, i })).filter((p) => !p.team);
+    if (loose.length && r.people.some((p) => p.team)) groups.push(['Not in a team yet', loose]);
+    if (!r.people.some((p) => p.team)) return; // nothing assigned yet: the cards would be empty
+    for (const [name, members] of groups) {
+      const card = el('article', 'card team-card');
+      card.append(el('div', 'stripe'));
+      const body = el('div', 'body');
+      body.append(el('h3', '', name + ' (' + members.length + ')'));
+      body.append(el('p', 'roles', roleCounts(members).map(([role, n]) => n + ' ' + role).join(' · ') || 'Nobody yet'));
+      const list = el('ul');
+      for (const m of members) {
+        const li = el('li');
+        const who = el('span');
+        who.append(document.createTextNode(m.name + ' '), el('span', 'role', m.role ? '· ' + m.role : ''));
+        const move = el('select');
+        move.setAttribute('aria-label', 'Move ' + m.name + ' to another team');
+        for (const t of [...r.teams, null]) {
+          const o = el('option', '', t || 'No team');
+          o.value = t || '';
+          if ((m.team || '') === (t || '')) o.selected = true;
+          move.append(o);
+        }
+        move.addEventListener('change', () => teamsAction({ action: 'move', index: m.i, team: move.value || null }));
+        li.append(who, move);
+        list.append(li);
+      }
+      body.append(list);
+      card.append(body);
+      box.append(card);
+    }
+  }
+
+  function roleCounts(people) {
+    const counts = {};
+    for (const p of people) { const role = p.role || 'no role'; counts[role] = (counts[role] || 0) + 1; }
+    return Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }
+
+  async function teamsAction(body) {
+    try {
+      const data = await api('teams', body);
+      state.roster = data.roster;
+      state.rosterTyped = false;
+      renderRoster(true);
+      return true;
+    } catch (err) { $('teamsNote').textContent = err.message; return false; }
+  }
+
+  $('teamNames').addEventListener('input', () => { state.rosterTyped = true; });
+  $('suggestTeams').addEventListener('click', () => {
+    const n = Math.max(2, Math.min(30, Number($('teamCount').value) || 5));
+    const names = SUGGESTED_TEAMS.slice(0, n);
+    for (let i = names.length; i < n; i++) names.push('Team ' + (i + 1));
+    $('teamNames').value = names.join('\n');
+    state.rosterTyped = true;
+    $('teamsNote').textContent = 'Suggested ' + n + ' names. Change any you like, then press "Save team names".';
+  });
+  $('teamNamesForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const teams = $('teamNames').value.split('\n').map((t) => t.trim()).filter(Boolean);
+    if (await teamsAction({ action: 'set-teams', teams })) {
+      $('teamsNote').textContent = teams.length ? 'Saved ' + state.roster.teams.length + ' teams. The join screens now show them as a list.' : 'Team list cleared: players can type any team name again.';
+    }
+  });
+
+  // A small CSV reader: quotes, commas or semicolons, and an optional header row.
+  function parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const firstLine = text.split(/\r?\n/)[0] || '';
+    const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else cell += c;
+      } else if (c === '"') quoted = true;
+      else if (c === delimiter) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.map((r) => r.map((c) => c.trim())).filter((r) => r.some(Boolean));
+  }
+
+  function peopleFromRows(rows) {
+    if (!rows.length) return [];
+    const head = rows[0].map((h) => h.toLowerCase());
+    const find = (...names) => head.findIndex((h) => names.includes(h));
+    let name = find('name', 'namn', 'full name', 'fullname', 'namn och efternamn');
+    const first = find('first name', 'firstname', 'förnamn');
+    const last = find('last name', 'lastname', 'surname', 'efternamn');
+    const role = find('role', 'roll', 'title', 'titel', 'job title', 'department', 'avdelning');
+    const hasHeader = name >= 0 || first >= 0 || role >= 0;
+    const body = hasHeader ? rows.slice(1) : rows;
+    if (!hasHeader) name = 0;
+    return body.map((r) => ({
+      name: name >= 0 ? r[name] : [r[first], r[last]].filter(Boolean).join(' '),
+      role: role >= 0 ? r[role] || '' : hasHeader ? '' : r[1] || '',
+    })).filter((p) => p.name);
+  }
+
+  $('peopleFile').addEventListener('change', async () => {
+    const file = $('peopleFile').files[0];
+    if (!file) return;
+    const people = peopleFromRows(parseCsv(await file.text()));
+    if (!people.length) { $('teamsNote').textContent = 'No names found in that file. It needs a name and a role on each line.'; return; }
+    if (state.roster && state.roster.people.length && !confirm('Replace the ' + state.roster.people.length + ' people already uploaded with ' + people.length + ' people from this file?')) return;
+    if (await teamsAction({ action: 'set-people', people })) {
+      $('teamsNote').textContent = 'Uploaded ' + state.roster.people.length + ' people. Press "Assign to teams" when the team names are saved.';
+    }
+    $('peopleFile').value = '';
+  });
+
+  $('assignTeams').addEventListener('click', async () => {
+    if (state.roster.people.some((p) => p.team) && !confirm('Assign everyone again? Moves you made by hand are lost.')) return;
+    if (await teamsAction({ action: 'assign' })) $('teamsNote').textContent = 'Everyone has a team. Copy the teams for Meet to set up the breakout rooms.';
+  });
+
+  function teamLines() {
+    return state.roster.teams.map((t) => t + ': ' + state.roster.people.filter((p) => p.team === t).map((p) => p.name).join(', '));
+  }
+  $('copyTeams').addEventListener('click', async () => {
+    const text = teamLines().join('\n');
+    try { await navigator.clipboard.writeText(text); $('teamsNote').textContent = 'Copied. Paste it into the Meet chat or your notes.'; }
+    catch { prompt('Copy the teams:', text); }
+  });
+  $('downloadTeams').addEventListener('click', () => {
+    const cell = (v) => (/[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    const rows = [['Team', 'Name', 'Role'], ...state.roster.people.filter((p) => p.team).sort((a, b) => state.roster.teams.indexOf(a.team) - state.roster.teams.indexOf(b.team)).map((p) => [p.team, p.name, p.role])];
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = el('a');
+    a.href = url;
+    a.download = 'teams.csv';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  // --- Julklappsrim ---
+  function rhymeLink(token) {
+    const base = activityUrl('rhyme');
+    const params = new URLSearchParams();
+    if (state.accessCode) params.set('code', state.accessCode);
+    params.set('me', token);
+    return base + (base.includes('?') ? '&' : '?') + params.toString();
+  }
+
+  function renderRhyme(force) {
+    const r = state.rhyme;
+    if (!r) return;
+    const key = JSON.stringify(r);
+    if (!force && key === state.rhymeKey) return;
+    state.rhymeKey = key;
+    const g = r.game;
+    const n = r.people.length;
+    const written = r.people.filter((p) => p.rhyme).length;
+    $('rhDraw').textContent = g.drawn ? 'Draw again' : 'Draw secret santas';
+    $('rhDraw').hidden = g.locked;
+    $('rhUndraw').hidden = !g.drawn || g.locked;
+    $('rhLock').hidden = !g.drawn || g.locked;
+    $('rhOpen').hidden = !g.locked || g.writing === 'open';
+    $('rhOpen').textContent = g.writing === 'closed' ? 'Open writing again' : 'Open writing';
+    $('rhClose').hidden = g.writing !== 'open';
+    $('presentRhymes').disabled = written === 0;
+    $('rhClock').textContent = !g.drawn ? n + (n === 1 ? ' person signed up' : ' people signed up')
+      : !g.locked ? 'Drawn, not locked'
+      : g.writing === 'open' ? written + ' of ' + n + ' rhymes in'
+      : g.writing === 'closed' ? 'Rhymes closed: ' + written + ' of ' + n
+      : 'Draw locked';
+    $('rhNote').textContent = !g.drawn ? 'People can sign up and edit until you draw. The draw closes sign-ups.'
+      : !g.locked ? 'You can draw again, or undo the draw to let more people sign up. Lock it when you are happy.'
+      : g.writing === 'not_yet' ? 'On the day, press "Open writing": everyone then sees who they got.'
+      : g.writing === 'open' ? 'Everyone can see who they got and save a rhyme. Close writing before the reveal.'
+      : 'Ready for the reveal: press "Present rhymes".';
+
+    const body = $('rhPeople');
+    body.textContent = '';
+    $('rhEmpty').hidden = n > 0;
+    for (const p of r.people) {
+      const tr = el('tr');
+      tr.append(el('td', 'team', p.name));
+      tr.append(el('td', 'about', p.about));
+      tr.append(el('td', '', p.santaFor || '–'));
+      tr.append(el('td', '', p.rhyme ? 'Written' : '–'));
+      const link = el('td');
+      const copyBtn = el('button', 'btn btn-small btn-quiet', 'Copy link');
+      copyBtn.type = 'button';
+      copyBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(rhymeLink(p.token)); copyBtn.textContent = 'Copied'; }
+        catch { prompt('Copy this link:', rhymeLink(p.token)); }
+        setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 2000);
+      });
+      link.append(copyBtn);
+      if (!g.drawn) {
+        const remove = el('button', 'btn btn-small btn-quiet', 'Remove');
+        remove.type = 'button';
+        remove.style.marginLeft = '6px';
+        remove.addEventListener('click', () => { if (confirm('Remove ' + p.name + '?')) rhymeAction({ action: 'remove', pid: p.pid }); });
+        link.append(remove);
+      }
+      tr.append(link);
+      body.append(tr);
+    }
+  }
+
+  async function rhymeAction(body) {
+    try {
+      state.rhyme = await api('rhyme', body);
+      renderRhyme(true);
+    } catch (err) { $('rhNote').textContent = err.message; }
+  }
+  $('rhDraw').addEventListener('click', () => rhymeAction({ action: 'draw' }));
+  $('rhUndraw').addEventListener('click', () => { if (confirm('Undo the draw? Sign-ups open again.')) rhymeAction({ action: 'undraw' }); });
+  $('rhLock').addEventListener('click', () => { if (confirm('Lock the draw? You cannot draw again after this.')) rhymeAction({ action: 'lock' }); });
+  $('rhOpen').addEventListener('click', () => { if (confirm('Open writing? Everyone sees who they got.')) rhymeAction({ action: 'open-writing' }); });
+  $('rhClose').addEventListener('click', () => { if (confirm('Close writing? Nobody can change their rhyme after this (unless you open it again).')) rhymeAction({ action: 'close-writing' }); });
+
+  // The reveal: every rhyme in a random order. Reveal shows who it was for, and from whom.
+  function renderRhymeSlide() {
+    const p = state.rhymeDeck[state.rhymeIndex];
+    $('rhymeText').textContent = p.rhyme;
+    $('rhymeReveal').hidden = !p.revealed;
+    $('rhymeReveal').textContent = 'For ' + p.santaForName + ', from ' + p.name;
+    $('rhymeRevealBtn').disabled = p.revealed;
+    $('rhymeCount').textContent = (state.rhymeIndex + 1) + ' of ' + state.rhymeDeck.length;
+    $('rhymePrev').disabled = state.rhymeIndex === 0;
+    $('rhymeNext').textContent = state.rhymeIndex === state.rhymeDeck.length - 1 ? 'Finish' : 'Next';
+  }
+  function closeRhymes() { $('rhymeView').hidden = true; $('presentRhymes').focus(); }
+  $('presentRhymes').addEventListener('click', () => {
+    const deck = state.rhyme.people.filter((p) => p.rhyme).map((p) => ({ name: p.name, santaForName: p.santaFor, rhyme: p.rhyme, revealed: false }));
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    if (!deck.length) return;
+    state.rhymeDeck = deck;
+    state.rhymeIndex = 0;
+    $('rhymeView').hidden = false;
+    renderRhymeSlide();
+    $('rhymeRevealBtn').focus();
+  });
+  $('rhymeRevealBtn').addEventListener('click', () => {
+    state.rhymeDeck[state.rhymeIndex].revealed = true;
+    renderRhymeSlide();
+    $('rhymeNext').focus();
+  });
+  $('rhymeClose').addEventListener('click', closeRhymes);
+  $('rhymePrev').addEventListener('click', () => { if (state.rhymeIndex > 0) { state.rhymeIndex--; renderRhymeSlide(); } });
+  $('rhymeNext').addEventListener('click', () => {
+    if (state.rhymeIndex < state.rhymeDeck.length - 1) { state.rhymeIndex++; renderRhymeSlide(); $('rhymeRevealBtn').focus(); } else closeRhymes();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('rhymeView').hidden) return;
+    if (e.key === 'Escape') closeRhymes();
+    if (e.key === 'ArrowRight') $('rhymeNext').click();
+    if (e.key === 'ArrowLeft') $('rhymePrev').click();
+    if (e.key === 'r' || e.key === 'R') $('rhymeRevealBtn').click();
+  });
+
   // --- Leaderboard ---
   function renderBoard(now) {
     const body = $('board');
@@ -656,6 +1352,15 @@
     if (teams[2]) slides.push({ kind: 'place', place: 'Third place', team: teams[2], art: C.tomte('guarding', 150) });
     if (teams[1]) slides.push({ kind: 'place', place: 'Second place', team: teams[1], art: C.cat('pleased', 150) });
     slides.push({ kind: 'goat', team: teams[0] });
+    // Christmas whispers: the chain the host marked as most lost in translation.
+    const w = state.whispers;
+    const lost = w && w.game.award !== null && w.chains.find((c) => c.chain === w.game.award);
+    if (lost) {
+      const shown = lost.steps.filter((st) => !st.hidden);
+      const first = shown.find((st) => st.text);
+      const pics = shown.filter((st) => st.picture);
+      if (first && pics.length) slides.push({ kind: 'lost', chain: lost, first, last: pics[pics.length - 1] });
+    }
     const fooled = teams.filter((t) => t.decoyGuesses > 0).sort((a, b) => b.decoyGuesses - a.decoyGuesses)[0];
     if (fooled) slides.push({ kind: 'fooled', team: fooled });
     slides.push({ kind: 'standings', teams });
@@ -695,6 +1400,10 @@
       const art = el('div', 'art');
       art.innerHTML = ROSETTE + C.goat('defeated', 190);
       stage.append(art);
+    } else if (slide.kind === 'lost') {
+      stage.append(el('p', 'label', 'Christmas whispers: most lost in translation'));
+      stage.append(el('p', 'detail', 'Chain ' + (slide.chain.chain + 1) + ', started by ' + slide.chain.steps[0].team));
+      stage.append(compareNode({ first: slide.first, last: slide.last }));
     } else if (slide.kind === 'fooled') {
       stage.append(el('p', 'label', 'Special award: most trusting team'));
       stage.append(el('p', 'team-name', slide.team.name));
@@ -777,7 +1486,10 @@
     e.preventDefault();
     if ($('resetInput').value.trim() !== 'RESET') { $('resetStatus').textContent = 'Type RESET first.'; return; }
     try {
-      const data = await api('reset', { confirm: 'RESET' });
+      const scope = $('resetScope').value;
+      const label = $('resetScope').selectedOptions[0].textContent.split(':')[0];
+      if (!confirm('Reset ' + label + '? This cannot be undone.')) return;
+      const data = await api('reset', { confirm: 'RESET', scope });
       $('resetInput').value = '';
       $('resetStatus').textContent = 'Done. Deleted ' + data.deleted + ' items.';
       await refresh();
@@ -796,6 +1508,18 @@
       state.teams = data.teams;
       state.captures = data.captures;
       state.game = data.game;
+      state.whispers = data.whispers;
+      renderWhispers();
+      state.accessCode = data.accessCode;
+      state.rhyme = data.rhyme;
+      renderRhyme();
+      state.roster = data.roster;
+      renderRoster();
+      // Only redraw when something changed, so keyboard focus stays on the buttons.
+      if (JSON.stringify(data.activities) !== JSON.stringify(state.activities)) {
+        state.activities = data.activities;
+        renderActivities();
+      }
       state.clockTimer = data.timer;
       state.clockOffset = data.now - Date.now();
       renderBoard(data.now);
