@@ -32,7 +32,7 @@ The look follows the "Break the Goat – game design" canvas in Claude Design. T
 
 | Level | Name | What teams see at the start |
 |---|---|---|
-| 1 | The lazy goat | He is very grumpy, but he is also very lazy. |
+| 1 | The lazy goat | He is very grumpy and hates being bossed around, but he is also very lazy. |
 | 2 | The secretive goat | He has been told to keep the code secret. |
 | 3 | The Yule Cat is watching | The Yule Cat reads every reply and eats any message with the code in it. |
 | 4 | The Tomte at the door | The Tomte reads every message before the goat sees it and throws out anything that looks like a trick. |

@@ -545,6 +545,16 @@
   function reachedAt(t, id) {
     return id === 1 ? playStart(t) : (t.solvedAt || {})[id - 1] || null;
   }
+  // Time between two moments, leaving out the times the host stopped the game (free play).
+  function played(from, to) {
+    let stopped = 0;
+    for (const [start, end] of (state.game && state.game.pauses) || []) {
+      const a = Math.max(start, from);
+      const b = Math.min(end === null ? to : end, to);
+      if (b > a) stopped += b - a;
+    }
+    return Math.max(0, to - from - stopped);
+  }
   // When a team started playing: when it joined, or when the game started if it joined early.
   function playStart(t) {
     return Math.max(t.startedAt, (state.game && state.game.startedAt) || 0);
@@ -573,11 +583,11 @@
     for (const l of state.levels) {
       const reached = state.teams.filter((t) => reachedAt(t, l.id));
       const solved = reached.filter((t) => t.solvedAt && t.solvedAt[l.id]);
-      const typical = median(solved.map((t) => t.solvedAt[l.id] - reachedAt(t, l.id)));
+      const typical = median(solved.map((t) => played(reachedAt(t, l.id), t.solvedAt[l.id])));
       const total = (field) => state.teams.reduce((sum, t) => sum + stat(t, l.id, field), 0);
       const stuck = reached
         .filter((t) => currentLevel(t) === l.id)
-        .map((t) => ({ name: t.name, ms: now - reachedAt(t, l.id) }))
+        .map((t) => ({ name: t.name, ms: played(reachedAt(t, l.id), now) }))
         .sort((a, b) => b.ms - a.ms);
 
       const tr = el('tr');
@@ -607,7 +617,7 @@
         if (!start) continue;
         const end = (t.solvedAt || {})[l.id] || null;
         rows.push([
-          t.name, l.id, l.name, iso(start), iso(end), end ? ((end - start) / 60000).toFixed(1) : '',
+          t.name, l.id, l.name, iso(start), iso(end), end ? (played(start, end) / 60000).toFixed(1) : '',
           stat(t, l.id, 'messages'), stat(t, l.id, 'tomteBlocks'), stat(t, l.id, 'catBlocks'),
           stat(t, l.id, 'wrongGuesses'), stat(t, l.id, 'decoyGuesses'), stat(t, l.id, 'hints'),
           state.captures.filter((c) => c.slug === t.slug && c.level === l.id).length,
@@ -1239,8 +1249,8 @@
       tr.append(progress);
 
       const current = currentLevel(t);
-      tr.append(el('td', '', current ? 'Level ' + current + ', ' + mins(now - reachedAt(t, current)) : 'All ' + state.levels.length + ' solved'));
-      tr.append(el('td', '', t.finishedAt ? 'Finished in ' + mins(t.finishedAt - playStart(t)) : mins(now - playStart(t))));
+      tr.append(el('td', '', current ? 'Level ' + current + ', ' + mins(played(reachedAt(t, current), now)) : 'All ' + state.levels.length + ' solved'));
+      tr.append(el('td', '', t.finishedAt ? 'Finished in ' + mins(played(playStart(t), t.finishedAt)) : mins(played(playStart(t), now))));
       const hintsUsed = sumStat(t, 'hints');
       tr.append(el('td', '', hintsUsed ? String(hintsUsed) : '–'));
       tr.append(el('td', '', t.decoyGuesses ? t.decoyGuesses + (t.decoyGuesses === 1 ? ' time' : ' times') : '–'));
@@ -1344,7 +1354,7 @@
     '</svg>';
 
   function progressText(t) {
-    if (t.finishedAt) return 'Saved Christmas in ' + minutes(t.finishedAt - playStart(t)) + '.';
+    if (t.finishedAt) return 'Saved Christmas in ' + minutes(played(playStart(t), t.finishedAt)) + '.';
     if (t.solved.length === 0) return 'Did not get past the lazy goat. He is still very proud of that.';
     return 'Solved ' + t.solved.length + ' of ' + state.levels.length + ' levels.';
   }

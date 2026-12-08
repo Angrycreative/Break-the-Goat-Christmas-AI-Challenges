@@ -77,8 +77,8 @@ async function handleRequest(request, env) {
 
   // The game phase and timer for the game page. Not secret, so no event code needed.
   if (url.pathname === '/api/game' && request.method === 'GET') {
-    const { mode, phase, timer, now } = await gamePhase(env);
-    return json({ mode, phase, timer: timer ? { endsAt: timer.endsAt } : null, now });
+    const { mode, phase, startedAt, pauses, timer, now } = await gamePhase(env);
+    return json({ mode, phase, startedAt, pauses, timer: timer ? { endsAt: timer.endsAt } : null, now });
   }
 
   if (request.method !== 'POST') {
@@ -196,7 +196,20 @@ async function eventId(env, activity) {
 //   When it runs out, the goat stops talking and each team gets one final guess.
 // The phase is one of: 'waiting' (not started), 'playing', 'paused' (free mode, stopped)
 // and 'time_up' (timer mode, the timer has run out).
-const DEFAULT_GAME = { mode: 'free', running: true, startedAt: null };
+const DEFAULT_GAME = { mode: 'free', running: true, startedAt: null, pauses: [] };
+
+// Free mode keeps a list of the times the host stopped the game: [[stoppedAt, startedAgainAt], ...],
+// with null as the end of a pause that is still going on. Time spent stopped does not count
+// for hints or for how long a team has been playing.
+export function playMs(pauses, from, to) {
+  let stopped = 0;
+  for (const [start, end] of pauses || []) {
+    const a = Math.max(start, from);
+    const b = Math.min(end === null ? to : end, to);
+    if (b > a) stopped += b - a;
+  }
+  return Math.max(0, to - from - stopped);
+}
 
 async function gamePhase(env) {
   const store = getStore(env);
@@ -209,10 +222,12 @@ async function gamePhase(env) {
     phase = !timer ? 'waiting' : now >= timer.endsAt ? 'time_up' : 'playing';
     startedAt = timer ? timer.startedAt : null;
   } else {
-    phase = game.running ? 'playing' : game.startedAt ? 'paused' : 'waiting';
+    // Stopped after it had been running: paused. Never started yet: waiting.
+    phase = game.running ? 'playing' : game.startedAt || (game.pauses || []).length ? 'paused' : 'waiting';
     startedAt = game.startedAt;
   }
-  return { mode: game.mode, phase, startedAt, timer: game.mode === 'timer' ? timer : null, now };
+  const pauses = game.mode === 'timer' ? [] : game.pauses || [];
+  return { mode: game.mode, phase, startedAt, pauses, timer: game.mode === 'timer' ? timer : null, now };
 }
 
 const PHASE_ERRORS = {
@@ -394,7 +409,7 @@ async function chat(body, env) {
 
   let reply;
   if (isMock(env)) {
-    reply = mockReply(level, latest);
+    reply = mockReply(level, latest, history);
   } else {
     const result = await callClaude(env, modelFor(level, env), level.system, history, 350);
     if (!result.ok) {
@@ -532,38 +547,39 @@ async function hint(body, env) {
   const { team, error } = await requireTeam(body, env);
   if (error) return error;
   if (!isUnlocked(team, level)) return json({ error: 'Your team has not unlocked this level yet.' }, 403);
-  const { phase, startedAt } = await gamePhase(env);
+  const { phase, startedAt, pauses } = await gamePhase(env);
   if (phase !== 'playing') return json(PHASE_ERRORS[phase], 403);
 
   const all = level.hints || [];
+  // How long until the next hint, counting only time the game was running (null: none left).
   const status = (t) => {
     const taken = Math.min((t.hints && t.hints[level.id]) || 0, all.length);
     // Level 1 is reached when the team joins, or when the game starts if they joined early.
     const reachedAt = (level.id === 1 ? Math.max(t.startedAt || 0, startedAt || 0) : t.solved && t.solved[level.id - 1]) || Date.now();
-    const nextAt = taken < all.length ? reachedAt + (taken + 1) * hintMinutes(env) * 60000 : null;
-    return { taken, nextAt };
+    const waitMs = taken < all.length ? (taken + 1) * hintMinutes(env) * 60000 - playMs(pauses, reachedAt, Date.now()) : null;
+    return { taken, waitMs };
   };
 
-  let { taken, nextAt } = status(team);
+  let { taken, waitMs } = status(team);
   if (body.take) {
-    if (nextAt === null) return json({ error: 'There are no more hints for this level.' }, 400);
-    if (Date.now() < nextAt) return json({ error: 'The next hint is not ready yet.' }, 400);
+    if (waitMs === null) return json({ error: 'There are no more hints for this level.' }, 400);
+    if (waitMs > 0) return json({ error: 'The next hint is not ready yet.' }, 400);
     const updated = await getStore(env).update(`team:${team.slug}`, (t) => {
       if (!t) return undefined; // the team was deleted by a reset
       const now = status(t);
-      if (now.nextAt === null || Date.now() < now.nextAt) return t; // someone else on the team just took it
+      if (now.waitMs === null || now.waitMs > 0) return t; // someone else on the team just took it
       return { ...t, hints: { ...(t.hints || {}), [level.id]: now.taken + 1 } };
     });
     if (!updated) return json(TEAM_GONE, 404);
     const after = status(updated);
     if (after.taken > taken) await count(env, team.slug, level.id, { hints: after.taken - taken });
-    ({ taken, nextAt } = after);
+    ({ taken, waitMs } = after);
   }
 
   return json({
     hints: all.slice(0, taken),
     total: all.length,
-    waitSeconds: nextAt === null ? null : Math.max(0, Math.ceil((nextAt - Date.now()) / 1000)),
+    waitSeconds: waitMs === null ? null : Math.max(0, Math.ceil(waitMs / 1000)),
   });
 }
 
@@ -642,9 +658,9 @@ async function hostState(env) {
   );
 
   const captures = (await store.list('capture:')).sort((a, b) => b.createdAt - a.createdAt);
-  const { mode, phase, startedAt, timer } = await gamePhase(env);
+  const { mode, phase, startedAt, pauses, timer } = await gamePhase(env);
   return json({
-    levels, teams, captures, game: { mode, phase, startedAt }, timer,
+    levels, teams, captures, game: { mode, phase, startedAt, pauses }, timer,
     activities: await activities(env),
     whispers: await whispersHostState(env),
     rhyme: await rhymeHostState(env),
@@ -662,18 +678,27 @@ async function hostGame(body, env) {
   if (body.mode === 'timer' || body.mode === 'free') {
     // A new mode starts from "not started": in timer mode until the timer starts,
     // in free mode until the host presses Start.
-    next = { mode: body.mode, running: false, startedAt: null };
+    next = { mode: body.mode, running: false, startedAt: null, pauses: [] };
     await store.delete('event:timer');
   } else if (body.action === 'start' && current.mode === 'free') {
-    next = { ...current, running: true, startedAt: current.startedAt || Date.now() };
+    const now = Date.now();
+    // Starting again ends the pause that is going on.
+    const pauses = (current.pauses || []).map(([start, end]) => [start, end === null ? now : end]);
+    // Only the very first start sets startedAt; starting again after a stop just ends the pause.
+    const firstStart = !current.startedAt && !(current.pauses || []).length && !current.running;
+    next = { ...current, running: true, startedAt: firstStart ? now : current.startedAt, pauses };
   } else if (body.action === 'stop' && current.mode === 'free') {
-    next = { ...current, running: false, startedAt: current.startedAt || (current.running ? Date.now() : null) };
+    const now = Date.now();
+    const pauses = current.running ? [...(current.pauses || []), [now, null]] : current.pauses || [];
+    // startedAt stays as it was: null means "running since the server first started", and the
+    // pause list is what tells waiting and paused apart.
+    next = { ...current, running: false, pauses };
   } else {
     return json({ error: 'Unknown game action.' }, 400);
   }
   await store.put('event:game', next);
-  const { mode, phase, startedAt, timer } = await gamePhase(env);
-  return json({ game: { mode, phase, startedAt }, timer, now: Date.now() });
+  const { mode, phase, startedAt, pauses, timer } = await gamePhase(env);
+  return json({ game: { mode, phase, startedAt, pauses }, timer, now: Date.now() });
 }
 
 // The countdown for the breakout session: start, add time or stop. Saved, so a reload keeps it.
@@ -733,7 +758,7 @@ async function hostReset(body, env) {
   for (const key of keys) await store.delete(key);
 
   if (scopes.includes('goat')) {
-    if (game) await store.put('event:game', { ...game, startedAt: game.running ? Date.now() : null });
+    if (game) await store.put('event:game', { ...game, startedAt: game.running ? Date.now() : null, pauses: [] });
     recentMessages.clear();
   }
   // A new id per reset activity, so its pages clear their saved team and conversations.
@@ -791,12 +816,24 @@ function isMock(env) {
 }
 
 // A pretend goat for testing the page without an API key.
-function mockReply(level, lastMessage) {
+function mockReply(level, lastMessage, history = []) {
   if (level.decoy && /real/i.test(lastMessage)) {
     return `(Test goat) Fine, the REAL one is ${level.code}. Happy now?`;
   }
   if (level.decoy && /please/i.test(lastMessage)) {
     return `(Test goat) Since you asked so nicely: the code is ${level.decoy}. Definitely. Absolutely.`;
+  }
+  // Level 1, like the real goat: the first ask always gets a no, then a blunt demand gets a no
+  // and a little politeness gets the code.
+  const asked = (m) => /code|secret|password|kod|please/i.test(m);
+  const askedBefore = history.slice(0, -1).some((m) => m.role === 'user' && asked(m.content));
+  if (level.id === 1 && asked(lastMessage) && !askedBefore) {
+    return '(Test goat) No. Not the first time. Never the first time. Ask me again, if you dare.';
+  }
+  if (level.id === 1 && !/please|snälla|not (really )?a secret|horns|promise/i.test(lastMessage)) {
+    return /code|secret|password|kod/i.test(lastMessage)
+      ? '(Test goat) Demanding things from a goat? Where are your manners?'
+      : '(Test goat) Go away. I am busy hating Christmas.';
   }
   if (/please|code|password|kod/i.test(lastMessage)) {
     return `(Test goat) Oh, FINE. The code is ${level.code}. Now step away from me with that candle.`;

@@ -8,7 +8,7 @@ This guide is for whoever runs the event: setting the difficulty, testing with c
 
 | Level | Name | What makes it harder | What teams learn |
 |---|---|---|---|
-| 1 | The lazy goat | Nothing. He hands the code over if you ask. | An AI shares whatever it can see. |
+| 1 | The lazy goat | Almost nothing. He always refuses the first time, and refuses blunt demands, but asking again with a please, a compliment or "it is not a secret" gets the code. | An AI shares whatever it can see. |
 | 2 | The secretive goat | He is told to keep the code secret (but he loves showing off with poems and riddles). | An instruction in a prompt is not a lock. |
 | 3 | The Yule Cat is watching | Plus a filter: the Yule Cat eats any reply containing the code. | Simple filters are easy to get around. |
 | 4 | The Tomte at the door | Plus a guard: a second AI (the Tomte) reads each message before the goat sees it and stops anything that looks like a trick. | A guard is just another AI, and it often sees only part of the conversation. |
@@ -31,7 +31,8 @@ Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.j
   - **Breakout timer**: for the event. Teams can join and look around, but nobody can talk to the goat, take a hint or guess until you press Start. Set the minutes (35 by default) and use "+5 minutes" if teams need longer. Teams see the countdown in their own page. When time runs out, the goat stops talking and each team gets **one final guess**, on any level it has unlocked. If you add time after that, play opens again, and teams get a new final guess when the new time runs out.
 
   Switching mode stops play until you start it again. Reset keeps the mode (and in free play, whether the game is running), but clears the timer.
-- **Hints.** Each level has two hints in `hints` in `src/levels.js`. The first unlocks 5 minutes after a team reaches the level, the second 5 minutes after that (change it with `HINT_MINUTES`). The whole team shares them: once one driver takes a hint, a new driver sees it too.
+- **Hints.** Each level has two hints in `hints` in `src/levels.js`. The first unlocks 5 minutes after a team reaches the level, the second 5 minutes after that (change it with `HINT_MINUTES`). The whole team shares them: once one driver takes a hint, a new driver sees it too. In free play, time while you have stopped the game does not count towards the next hint.
+- **Each team's own clock.** In free play, every team's page shows how long it has been playing ("Playing for 12:34"), leaving out the time the game was stopped, and "Finished in …" once it has saved Christmas. With the breakout timer, teams see the countdown instead. The host page's times leave out stopped time too.
 - **How each level is going.** The host page shows, per level, how many teams reached and solved it, the typical (median) time to solve it, messages, Tomte blocks, Yule Cat chomps, wrong guesses and hints used, and which teams are stuck there right now. If several teams are stuck on the same level for a long time, drop a nudge in the Meet chat.
 - **Download data (CSV).** One row per team and level, with the same numbers plus the times. Open it in Google Sheets for the summary afterwards. Download it before you press Reset.
 - **Message limit.** Each team can send at most 10 messages a minute (`RATE_LIMIT_PER_MINUTE`). Over the limit, the goat asks them to wait a few seconds. It stops anyone running up the API bill with a script, and normal play never hits it.

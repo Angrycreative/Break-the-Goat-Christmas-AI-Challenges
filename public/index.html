@@ -928,7 +928,30 @@
   // - timer: play starts with the breakout timer. When it runs out the goat stops talking,
   //   and the team gets one final guess.
   // The server enforces all of this; the page shows it and locks what cannot be used.
-  const game = { mode: 'free', phase: 'playing', endsAt: null, offset: 0, shown: null };
+  const game = { mode: 'free', phase: 'playing', endsAt: null, startedAt: null, pauses: [], offset: 0, shown: null };
+
+  // Free play: how long this team has been playing, leaving out the times the host stopped
+  // the game (the same sum the server uses for hints).
+  function playMs(pauses, from, to) {
+    let stopped = 0;
+    for (const [start, end] of pauses || []) {
+      const a = Math.max(start, from);
+      const b = Math.min(end === null ? to : end, to);
+      if (b > a) stopped += b - a;
+    }
+    return Math.max(0, to - from - stopped);
+  }
+  function teamPlayed() {
+    const from = Math.max(state.startedAt || 0, game.startedAt || 0);
+    return playMs(game.pauses, from, state.finishedAt || Date.now() + game.offset);
+  }
+  function clockText(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + sec : m + ':' + sec;
+  }
 
   function currentPhase() {
     if (game.phase === 'playing' && game.endsAt !== null && Date.now() + game.offset >= game.endsAt) return 'time_up';
@@ -943,6 +966,8 @@
       game.mode = data.mode;
       game.phase = data.phase;
       game.endsAt = data.timer ? data.timer.endsAt : null;
+      game.startedAt = data.startedAt || null;
+      game.pauses = data.pauses || [];
       game.offset = data.now - Date.now();
     } catch { /* keep what we knew */ }
     tickClock();
@@ -954,15 +979,21 @@
   function tickClock() {
     const phase = currentPhase();
     const chip = $('gameClock');
+    const joined = Boolean(state.startedAt);
     chip.classList.remove('low');
+    chip.setAttribute('aria-label', game.mode === 'timer' ? 'Time left' : 'Time your team has played');
     if (phase === 'waiting') { chip.hidden = false; chip.textContent = 'Starting soon'; }
-    else if (phase === 'paused') { chip.hidden = false; chip.textContent = 'Paused'; }
+    else if (phase === 'paused') { chip.hidden = false; chip.textContent = joined ? 'Paused · ' + clockText(teamPlayed()) : 'Paused'; }
     else if (phase === 'time_up') { chip.hidden = false; chip.textContent = "Time's up"; chip.classList.add('low'); }
     else if (game.endsAt !== null) {
       const s = Math.max(0, Math.ceil((game.endsAt - Date.now() - game.offset) / 1000));
       chip.hidden = false;
       chip.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
       chip.classList.toggle('low', s <= 5 * 60);
+    } else if (joined) {
+      // Free play: the team's own clock, which stops when they save Christmas.
+      chip.hidden = false;
+      chip.textContent = (state.finishedAt ? 'Finished in ' : 'Playing for ') + clockText(teamPlayed());
     } else {
       chip.hidden = true;
     }
