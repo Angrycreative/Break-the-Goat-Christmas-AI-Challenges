@@ -216,14 +216,16 @@
     set(key, value) { try { localStorage.setItem('rhyme:' + key, JSON.stringify(value)); } catch { /* ignore */ } },
     clear() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('rhyme:') && k !== 'rhyme:access') localStorage.removeItem(k); } catch { /* ignore */ } },
   };
-  const state = { token: store.get('token', ''), access: store.get('access', ''), accessRequired: false, me: null, poll: null };
+  const state = { token: store.get('token', ''), event: store.get('event', ''), access: store.get('access', ''), accessRequired: false, me: null, poll: null };
   const VIEWS = ['closedView', 'introView', 'registerView', 'meView', 'writeView', 'closedWriteView'];
   function show(...views) { for (const v of VIEWS) $(v).hidden = !views.includes(v); }
 
   async function api(path, body) {
+    const headers = { 'content-type': 'application/json', 'x-access-code': state.access || '' };
+    if (state.event) headers['x-event-id'] = 'rhyme:' + state.event; // kept in memory too, in case storage is blocked
     const res = await fetch('/api/' + path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': 'rhyme:' + store.get('event', '') },
+      headers,
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
@@ -390,12 +392,13 @@
     catch { showRegister('Could not reach the server. Try again in a moment.'); return; }
     if (!info.activities.rhyme) { showClosed(); return; }
     state.accessRequired = info.accessCodeRequired;
-    if (store.get('event', '') !== info.eventIds.rhyme) {
+    if (state.event !== info.eventIds.rhyme) {
       // The host reset the rhymes since this browser was here: the old token is gone.
       const keepToken = params.get('me') ? state.token : '';
       store.clear();
       state.token = keepToken;
       if (keepToken) store.set('token', keepToken);
+      state.event = info.eventIds.rhyme;
       store.set('event', info.eventIds.rhyme);
     }
     if (state.token) { await loadMe(); return; }

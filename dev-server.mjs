@@ -9,11 +9,11 @@
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker, { modelFor, guardModel } from './src/worker.js';
-import { getLevels } from './src/levels.js';
+import { getLevels, codeWarnings } from './src/levels.js';
 import { createMemoryKV } from './src/store.js';
 
 const root = fileURLToPath(new URL('./public/', import.meta.url));
@@ -22,7 +22,7 @@ loadDotEnv(fileURLToPath(new URL('./.env', import.meta.url)));
 
 const port = Number(process.env.PORT || 8787);
 
-const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK', 'RATE_LIMIT_PER_MINUTE', 'HINT_MINUTES', 'GEMINI_API_KEY', 'GEMINI_IMAGE_MODEL', 'WHISPER_ROUNDS'];
+const SETTINGS = ['ANTHROPIC_API_KEY', 'MODEL', 'GUARD_MODEL', 'CODES', 'DECOY', 'ACCESS_CODE', 'HOST_CODE', 'SIGNING_SECRET', 'MOCK', 'RATE_LIMIT_PER_MINUTE', 'GUESS_LIMIT_PER_MINUTE', 'HINT_MINUTES', 'GEMINI_API_KEY', 'GEMINI_IMAGE_MODEL', 'WHISPER_ROUNDS'];
 const env = {};
 for (const [key, value] of Object.entries(process.env)) {
   if (value && (SETTINGS.includes(key) || /^MODEL_LEVEL_\d+$/.test(key))) env[key] = value;
@@ -33,7 +33,18 @@ for (const [key, value] of Object.entries(process.env)) {
 const dataDir = fileURLToPath(new URL('./data/', import.meta.url));
 const stateFile = join(dataDir, 'state.json');
 let saved = {};
-try { saved = JSON.parse(readFileSync(stateFile, 'utf8')); } catch { /* first run */ }
+try {
+  saved = JSON.parse(readFileSync(stateFile, 'utf8'));
+} catch (err) {
+  // No file yet is a first run. A file that cannot be read must not be replaced by an
+  // empty event: stop, so the host can look at it (or move it away to start fresh).
+  if (err.code !== 'ENOENT') {
+    console.error(`Could not read ${stateFile}: ${err.message}`);
+    console.error('Not starting, so the saved teams, captures and sign-ups are not overwritten.');
+    console.error('Fix the file, or move it away to start from scratch.');
+    process.exit(1);
+  }
+}
 // Pictures (Christmas whispers) are saved as files in data/images/, not in state.json.
 // The file name is the key with ":" swapped for "~", plus an extension from the content type.
 const imageDir = join(dataDir, 'images');
@@ -66,8 +77,10 @@ const imageFiles = {
 };
 
 env.STATE = createMemoryKV(saved, (data) => {
+  // Write a new file and swap it in, so a crash mid-write never leaves half a file.
   mkdirSync(dataDir, { recursive: true });
-  writeFileSync(stateFile, JSON.stringify(data, null, 2));
+  writeFileSync(stateFile + '.tmp', JSON.stringify(data, null, 2));
+  renameSync(stateFile + '.tmp', stateFile);
 }, imageFiles);
 
 const SITE_PAGES = { goat: 'index.html', whispers: 'whispers.html', rhyme: 'rhyme.html' };
@@ -138,6 +151,7 @@ createServer(async (req, res) => {
     for (const level of getLevels(env)) {
       console.log(`  Level ${level.id}: ${modelFor(level, env)}${level.guard ? ` (Tomte: ${guardModel(env)})` : ''}`);
     }
+    for (const warning of codeWarnings(env)) console.warn(`  Warning: ${warning}`);
   }
 });
 

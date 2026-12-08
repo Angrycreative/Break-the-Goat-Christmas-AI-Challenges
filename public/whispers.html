@@ -44,6 +44,8 @@
   .chip { border-radius: 999px; padding: 6px 14px; font-size: 15px; background: rgba(255,246,229,.12); border: 1px solid rgba(255,246,229,.3); }
   .chip.clock { border: 2px solid var(--gold); background: var(--night-2); color: var(--gold); font-family: var(--heading); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
   .chip.clock.low { border-color: #FF9A8A; color: #FF9A8A; }
+  .team-pin { margin-left: 4px; opacity: .75; font-variant-numeric: tabular-nums; }
+  .team-pin:empty { display: none; }
 
   .card { background: var(--cream); color: var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
   .body { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 14px; }
@@ -75,7 +77,7 @@
   <p class="brand">Christmas whispers</p>
   <div class="chips">
     <span class="chip clock" id="clock" role="timer" aria-label="Time left in this round" hidden></span>
-    <span class="chip" id="teamChip" hidden>Team <strong id="teamName"></strong></span>
+    <span class="chip" id="teamChip" hidden>Team <strong id="teamName"></strong> <span class="team-pin" id="teamPin" title="Your team's PIN: a new driver needs it to rejoin"></span></span>
   </div>
 </header>
 
@@ -99,6 +101,10 @@
         <label for="teamInput" id="teamLabel">Team name</label>
         <input id="teamInput" type="text" maxlength="40" autocomplete="off" placeholder="The same name as in the other games">
         <select id="teamSelect" hidden><option value="">Choose your team</option></select>
+      </div>
+      <div class="field" id="pinWrap" hidden>
+        <label for="pinInput">Team PIN</label>
+        <input id="pinInput" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits, on the first driver's screen">
       </div>
       <div class="field" id="accessWrap" hidden>
         <label for="accessInput">Event code</label>
@@ -152,7 +158,7 @@
     set(key, value) { try { localStorage.setItem('whispers:' + key, JSON.stringify(value)); } catch { /* ignore */ } },
     clear() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('whispers:') && k !== 'whispers:access') localStorage.removeItem(k); } catch { /* ignore */ } },
   };
-  const state = { team: store.get('team', ''), access: store.get('access', ''), accessRequired: false, last: null, offset: 0, drawing: false, poll: null };
+  const state = { team: store.get('team', ''), pin: store.get('pin', ''), event: store.get('event', ''), access: store.get('access', ''), accessRequired: false, last: null, offset: 0, drawing: false, poll: null };
 
   function show(view) {
     for (const v of ['closedView', 'joinView', 'gameView']) $(v).hidden = v !== view;
@@ -161,9 +167,12 @@
   }
 
   async function api(path, body) {
+    const headers = { 'content-type': 'application/json', 'x-access-code': state.access || '' };
+    if (state.event) headers['x-event-id'] = 'whispers:' + state.event; // kept in memory too, in case storage is blocked
+    if (body && body.team && !('pin' in body)) body = { ...body, pin: state.pin };
     const res = await fetch('/api/' + path, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': 'whispers:' + store.get('event', '') },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
@@ -209,19 +218,22 @@
   }
 
   // --- Join ---
-  function showJoin(error) {
+  function showJoin(error, { askPin } = {}) {
     show('joinView');
+    if (askPin) { $('pinWrap').hidden = false; $('pinInput').value = ''; }
     $('teamInput').value = state.team;
     $('accessInput').value = state.access;
     $('accessWrap').hidden = !state.accessRequired;
     $('joinError').textContent = error || '';
   }
 
-  async function join(name) {
-    const data = await api('join', { team: name });
+  async function join(name, pin) {
+    const data = await api('join', { team: name, pin: pin || state.pin });
     state.team = data.team.name;
     store.set('team', state.team);
+    if (data.pin) { state.pin = data.pin; store.set('pin', state.pin); }
     $('teamName').textContent = state.team.replace(/^team\s+/i, '');
+    $('teamPin').textContent = state.pin ? 'PIN ' + state.pin : '';
     show('gameView');
     await refresh();
     clearInterval(state.poll);
@@ -237,7 +249,15 @@
       if (!state.access) { $('joinError').textContent = 'Enter the event code from the host.'; $('accessInput').focus(); return; }
       store.set('access', state.access);
     }
-    try { await join(name); } catch (err) { $('joinError').textContent = err.message; }
+    const pin = $('pinWrap').hidden ? '' : $('pinInput').value.replace(/\D/g, '');
+    try { await join(name, pin); } catch (err) {
+      $('joinError').textContent = err.message;
+      if (err.code === 'wrong_pin') { $('pinWrap').hidden = false; $('pinInput').focus(); }
+    }
+  });
+  // A different team needs its own PIN.
+  for (const id of ['teamInput', 'teamSelect']) $(id).addEventListener('change', () => {
+    if (teamValue().toLowerCase() !== state.team.toLowerCase()) { state.pin = ''; store.set('pin', ''); }
   });
 
   // --- The game ---
@@ -248,6 +268,7 @@
       state.offset = s.now - Date.now();
       render(s);
     } catch (err) {
+      if (err.code === 'wrong_pin') { state.pin = ''; store.set('pin', ''); clearInterval(state.poll); showJoin(err.message, { askPin: true }); return; }
       if (err.code === 'no_team') { store.set('team', ''); state.team = ''; clearInterval(state.poll); showJoin('Your team is not registered any more. Join again.'); return; }
       if (err.status === 401) { clearInterval(state.poll); showJoin(err.message); }
     }
@@ -382,13 +403,15 @@
     if (!info.activities.whispers) { showClosed(); return; }
     state.accessRequired = info.accessCodeRequired;
     setTeamList(info.teams);
-    if (store.get('event', '') !== info.eventIds.whispers) {
+    if (state.event !== info.eventIds.whispers) {
       store.clear(); // a reset since this browser last played
       state.team = '';
+      state.pin = '';
+      state.event = info.eventIds.whispers;
       store.set('event', info.eventIds.whispers);
     }
     if (state.team && (!state.accessRequired || state.access)) {
-      try { await join(state.team); return; } catch (err) { showJoin(err.status === 401 || err.code === 'unknown_team' ? err.message : ''); return; }
+      try { await join(state.team); return; } catch (err) { showJoin(err.status === 401 || err.code === 'unknown_team' || err.code === 'wrong_pin' ? err.message : '', { askPin: err.code === 'wrong_pin' }); return; }
     }
     showJoin();
   })();

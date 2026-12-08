@@ -92,11 +92,17 @@ export async function whispersSubmit(team, body, env, json) {
 
   // Claim the step, so two drivers on one team cannot draw twice at once.
   let claimed = false;
+  const claimedAt = Date.now();
   await store.update(key, (step) => {
     if (step && (isDrawing(step) || step.status === 'done')) return step;
     claimed = true;
-    return { round, slug: team.slug, chain, text, status: 'drawing', at: Date.now() };
+    return { round, slug: team.slug, chain, text, status: 'drawing', at: claimedAt };
   });
+  // Save or free the step only while this request's claim still holds, so a late answer
+  // cannot overwrite a newer try by the same team.
+  const isMine = (step) => step && step.status === 'drawing' && step.at === claimedAt;
+  const saveIfMine = (value) => store.update(key, (step) => (isMine(step) ? value : undefined));
+  const freeIfMine = async () => { if (isMine(await store.get(key))) await store.delete(key); };
   if (!claimed) return json({ error: 'Your team has already sent a sentence this round.', code: 'already_sent' }, 409);
 
   try {
@@ -104,7 +110,7 @@ export async function whispersSubmit(team, body, env, json) {
   } catch (err) {
     // Something broke while drawing or saving: free the step, so the team can try again.
     console.error(err);
-    await store.delete(key);
+    await freeIfMine();
     return json({ error: 'The picture machine is having a moment. Try again.', code: 'draw_failed' }, 502);
   }
 
@@ -115,22 +121,27 @@ export async function whispersSubmit(team, body, env, json) {
     // the next team has already seen the picture before, so this one would not fit the chain.
     const now = await loadGame(store);
     if (now.status !== 'playing' || now.round !== round) {
-      await store.delete(key);
+      await freeIfMine();
       return json({ error: 'Too late: the host moved on to the next round while the picture was being drawn.', code: 'too_late' }, 409);
     }
 
     if (!result.ok) {
       if (result.refused) {
-        await store.put(key, { round, slug: team.slug, chain, text, status: 'refused', at: Date.now() });
+        await saveIfMine({ round, slug: team.slug, chain, text, status: 'refused', at: Date.now() });
         return json({ error: 'The picture machine refused to draw that one. Try saying it a different way.', code: 'refused' }, 422);
       }
-      await store.delete(key);
+      await freeIfMine();
       return json({ error: 'The picture machine is having a moment. Try again.', code: 'draw_failed' }, 502);
     }
 
     const imageId = randomId();
     await store.putBinary(`image:whispers:${imageId}`, result.bytes, result.contentType);
-    await store.put(key, { round, slug: team.slug, chain, text, status: 'done', imageId, at: Date.now() });
+    const saved = await saveIfMine({ round, slug: team.slug, chain, text, status: 'done', imageId, at: Date.now() });
+    if (!saved) {
+      // Too slow: the claim ran out and someone on the team has tried again since.
+      await store.delete(`image:whispers:${imageId}`);
+      return json({ error: 'That took too long, and your team has sent another sentence since.', code: 'too_late' }, 409);
+    }
     return json({ ok: true, mine: { text, status: 'done', picture: imageUrl(imageId) } });
   }
 }

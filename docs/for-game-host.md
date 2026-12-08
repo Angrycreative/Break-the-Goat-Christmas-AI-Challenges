@@ -35,7 +35,7 @@ Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.j
 - **Each team's own clock.** In free play, every team's page shows how long it has been playing ("Playing for 12:34"), leaving out the time the game was stopped, and "Finished in …" once it has saved Christmas. With the breakout timer, teams see the countdown instead. The host page's times leave out stopped time too.
 - **How each level is going.** The host page shows, per level, how many teams reached and solved it, the typical (median) time to solve it, messages, Tomte blocks, Yule Cat chomps, wrong guesses and hints used, and which teams are stuck there right now. If several teams are stuck on the same level for a long time, drop a nudge in the Meet chat.
 - **Download data (CSV).** One row per team and level, with the same numbers plus the times. Open it in Google Sheets for the summary afterwards. Download it before you press Reset.
-- **Message limit.** Each team can send at most 10 messages a minute (`RATE_LIMIT_PER_MINUTE`). Over the limit, the goat asks them to wait a few seconds. It stops anyone running up the API bill with a script, and normal play never hits it.
+- **Message limit.** Each team can send at most 10 messages a minute (`RATE_LIMIT_PER_MINUTE`). Over the limit, the goat asks them to wait a few seconds. It stops anyone running up the API bill with a script, and normal play never hits it. Guesses have their own limit of 10 a minute (`GUESS_LIMIT_PER_MINUTE`), so nobody can try a list of Christmas words against the codes.
 
 ## Tuning the difficulty
 

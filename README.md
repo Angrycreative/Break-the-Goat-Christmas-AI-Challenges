@@ -65,7 +65,7 @@ The codes, prompts and API key **never reach the browser**, so developers with d
 
 Teams play in Google Meet breakout rooms. One person per team (the driver) shares their screen and types, and the rest of the team suggests what to try.
 
-- **Progress belongs to the team, not the browser.** It is saved on the server under the team name. If the driver drops out, someone else opens the game, types the same team name and carries on from the same level. (Upper and lower case and extra spaces do not matter: "team tomte" joins "Team Tomte".) The conversation with the goat stays in the old driver's browser, so the new driver starts a fresh conversation on that level.
+- **Progress belongs to the team, not the browser.** It is saved on the server under the team name. If the driver drops out, someone else opens the game, types the same team name and the team's PIN, and carries on from the same level. The PIN (4 digits) is made when a team first joins and shows next to the team name on the driver's screen, so the whole team sees it through the screen share. It stops one team playing as another. If nobody has it, the host page shows it behind the PIN button next to each team on the leaderboard. (Upper and lower case and extra spaces do not matter: "team tomte" joins "Team Tomte".) The conversation with the goat stays in the old driver's browser, so the new driver starts a fresh conversation on that level.
 - **Capture.** Every goat reply has a Capture button. Teams use it for replies they want to show everyone afterwards. Each team can capture up to 15 replies. Only real goat replies can be captured: the server checks its own signature, so nobody can make up a quote and blame the goat.
 - **The host page** is at `/host` and needs the `HOST_CODE`. It shows a leaderboard that updates every 5 seconds (most levels first; on a tie, whoever got there first), and every captured reply. Back in the main room, share the host page tab in Meet and press "Present all" (or "Present" on one capture) to show the replies full screen, one at a time. Use the arrow keys to move between them and Esc to close.
 - **Results.** When time is up, share the host page in the main room and press "Present results". It steps through: an intro, third place, second place, then the reveal of the G.O.A.T. (Goatest Of All Time, with confetti), a special award for the team that believed the goat's fake code most often, and the final standings. The ranking is the leaderboard's: most levels solved, and on a tie, the team that got there first. The ceremony uses the standings at the moment you press the button, so press it after the breakout rooms close.
@@ -106,7 +106,7 @@ Then open http://localhost:8787 (the goat), http://localhost:8787/whispers, http
 
 Locally, everything is saved in `data/state.json` (and pictures in `data/images/`), so it survives a restart. Delete that file, or use Reset on the host page, to start from scratch.
 
-Without an API key in `.env`, it runs in test mode: a pretend goat answers, and he gives up the code if you ask "please". That is enough to check the look and the flow.
+Without an API key in `.env`, it runs in test mode: a pretend goat answers, and he gives up the code if you ask "please" (on level 1, he says no the first time, like the real goat). That is enough to check the look and the flow.
 
 `.env` is in `.gitignore`, so the key is never committed. A value set in the shell (for example `PORT=9000 node dev-server.mjs`) wins over the value in `.env`.
 
@@ -132,7 +132,9 @@ Every sentence is sent with a style prompt (in `src/images.js`) that asks for a 
 
 ### Other settings
 
-`RATE_LIMIT_PER_MINUTE` (default 10) and `HINT_MINUTES` (default 5) are described in the host guide.
+`RATE_LIMIT_PER_MINUTE` (default 10), `GUESS_LIMIT_PER_MINUTE` (default 10) and `HINT_MINUTES` (default 5) are described in the host guide.
+
+When it starts in real goat mode, the server warns if a level still uses a default code from the repository, or if `DECOY` matches a real code.
 
 Run the tests with `npm test`.
 

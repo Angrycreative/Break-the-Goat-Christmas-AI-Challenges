@@ -144,6 +144,8 @@
   .clock-chip.low { border-color: #FF9A8A; color: #FF9A8A; }
   .time-up { margin: 0; padding: 16px 20px; border-top: 2px dashed #E3D3B5; color: var(--red-dark); font-size: 17px; }
   .final-note { color: var(--gold); font-weight: 700; }
+  .team-pin { margin-left: 6px; opacity: .75; font-variant-numeric: tabular-nums; }
+  .team-pin:empty { display: none; }
   .team-chip { background: rgba(255,246,229,.12); border: 1px solid rgba(255,246,229,.3); border-radius: 999px; padding: 8px 16px; font-size: 15px; }
   .game-main { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding-bottom: 48px; }
   .level-card { flex: 1 1 320px; max-width: 400px; }
@@ -245,6 +247,10 @@
             <input id="teamInput" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Team Tomte">
             <select id="teamSelect" hidden><option value="">Choose your team</option></select>
           </div>
+          <div class="field" id="pinWrap" hidden>
+            <label for="pinInput">Team PIN</label>
+            <input id="pinInput" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits, on the first driver's screen">
+          </div>
           <div class="field" id="accessWrap" hidden>
             <label for="accessInput">Event code</label>
             <input id="accessInput" type="password" autocomplete="off" placeholder="From the host, in the Meet chat">
@@ -252,7 +258,7 @@
           <button class="btn btn-red" type="submit" style="margin-top: 4px">Start the challenge</button>
           <p class="error" id="joinError" role="alert"></p>
           <p class="hint" id="levelsHint"></p>
-          <p class="mock-note" id="mockNote" hidden>Test mode: no API key is set, so a pretend goat answers. Ask him for the code nicely and he gives it up.</p>
+          <p class="mock-note" id="mockNote" hidden>Test mode: no API key is set, so a pretend goat answers. Ask him for the code nicely and he gives it up (on level 1, only the second time you ask).</p>
         </div>
       </form>
     </div>
@@ -316,7 +322,7 @@
     <nav class="candles" id="gameCandles" aria-label="Levels"></nav>
     <div class="top-right">
       <span class="clock-chip" id="gameClock" role="timer" aria-label="Time left" hidden></span>
-      <span class="team-chip">Team <strong id="teamName"></strong></span>
+      <span class="team-chip">Team <strong id="teamName"></strong> <span class="team-pin" id="teamPin" title="Your team's PIN: a new driver needs it to rejoin"></span></span>
     </div>
   </header>
   <main class="wrap game-main">
@@ -429,6 +435,8 @@
     accessRequired: false,
     team: store.get('team', ''),
     access: store.get('access', ''),
+    pin: store.get('pin', ''),          // the team's PIN, needed by everyone playing as the team
+    event: store.get('event', ''),      // kept here too, in case the browser blocks storage
     solved: [],        // from the server, shared by everyone on the team
     startedAt: null,   // from the server
     finishedAt: null,  // from the server
@@ -453,9 +461,12 @@
 
   // --- API ---
   async function api(path, body) {
+    const headers = { 'content-type': 'application/json', 'x-access-code': state.access || '' };
+    if (state.event) headers['x-event-id'] = 'goat:' + state.event;
+    if (body && body.team && !('pin' in body)) body = { ...body, pin: state.pin };
     const res = await fetch('/api/' + path, {
       method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', 'x-access-code': state.access || '', 'x-event-id': 'goat:' + store.get('event', '') },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
@@ -497,6 +508,7 @@
   function handleAuthError(err) {
     if (err.status === 401) { renderJoin(err.message); return true; }
     if (err.code === 'no_team') { renderJoin('Your team is not registered any more (the host may have reset the game). Join again.'); return true; }
+    if (err.code === 'wrong_pin') { state.pin = ''; store.set('pin', ''); renderJoin(err.message, { askPin: true }); return true; }
     return false;
   }
 
@@ -784,13 +796,15 @@
   function renderGame() {
     show('game');
     $('teamName').textContent = state.team.replace(/^team\s+/i, '');
+    $('teamPin').textContent = state.pin ? 'PIN ' + state.pin : '';
     renderCandles($('gameCandles'), 'game');
     renderLevel();
     renderLog();
   }
 
-  function renderJoin(errorText) {
+  function renderJoin(errorText, { askPin } = {}) {
     show('join');
+    if (askPin) { $('pinWrap').hidden = false; $('pinInput').value = ''; }
     $('joinGoat').innerHTML = C.goat('grumpy', 400);
     renderCandles($('joinCandles'), 'join');
     $('levelsHint').textContent = state.levels.length + ' levels. The goat gets harder to fool on each one.';
@@ -803,7 +817,7 @@
     renderCandles($('finaleCandles'), 'all');
     let text = 'Team ' + state.team.replace(/^team\s+/i, '') + ' broke all ' + state.levels.length + ' levels';
     if (state.startedAt && state.finishedAt) {
-      const minutes = Math.round((state.finishedAt - state.startedAt) / 60000);
+      const minutes = Math.round(teamPlayed() / 60000);
       text += minutes < 1 ? ' in less than a minute.' : ' in ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.');
     } else {
       text += '.';
@@ -813,8 +827,9 @@
   }
 
   // --- Join ---
-  async function joinTeam(name, { welcome } = {}) {
-    const data = await api('join', { team: name });
+  async function joinTeam(name, { welcome, pin } = {}) {
+    const data = await api('join', { team: name, pin: pin || state.pin });
+    if (data.pin) { state.pin = data.pin; store.set('pin', state.pin); }
     applyTeam(data.team);
     state.current = unlockedUpTo();
     if (state.finishedAt && welcome) { renderFinale(); return; }
@@ -833,11 +848,17 @@
     if (state.accessRequired && !$('accessInput').value.trim()) { $('joinError').textContent = 'Enter the event code from the host.'; $('accessInput').focus(); return; }
     state.access = state.accessRequired ? $('accessInput').value.trim() : '';
     store.set('access', state.access);
+    const pin = $('pinWrap').hidden ? '' : $('pinInput').value.replace(/\D/g, '');
     try {
-      await joinTeam(team, { welcome: true });
+      await joinTeam(team, { welcome: true, pin });
     } catch (err) {
       $('joinError').textContent = err.message;
+      if (err.code === 'wrong_pin') { $('pinWrap').hidden = false; $('pinInput').focus(); }
     }
+  });
+  // A different team needs its own PIN.
+  for (const id of ['teamInput', 'teamSelect']) $(id).addEventListener('change', () => {
+    if (teamValue().toLowerCase() !== state.team.toLowerCase()) { state.pin = ''; store.set('pin', ''); }
   });
 
   // --- Chat ---
@@ -1216,9 +1237,11 @@
     try {
       const data = await api('levels');
       if (!data.open) { showClosed(); return; }
-      if (store.get('event', '') !== data.eventId) {
+      if (state.event !== data.eventId) {
         forgetEvent(); // a new event since this browser last played
         state.team = '';
+        state.pin = '';
+        state.event = data.eventId;
         store.set('event', data.eventId);
       }
       state.levels = data.levels;
@@ -1236,7 +1259,7 @@
       try {
         await joinTeam(state.team, { welcome: true });
       } catch (err) {
-        renderJoin(err.status === 401 || err.code === 'unknown_team' ? err.message : '');
+        renderJoin(err.status === 401 || err.code === 'unknown_team' || err.code === 'wrong_pin' ? err.message : '', { askPin: err.code === 'wrong_pin' });
       }
     } else {
       renderJoin();

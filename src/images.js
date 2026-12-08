@@ -22,6 +22,8 @@ export function imagesAreMock(env) {
 // Returns { ok: true, bytes, contentType } or { ok: false, refused, error }.
 // refused: the model answered but drew nothing (a safety filter, or it said no), so the
 // team should change their sentence. Otherwise something went wrong and they can try again.
+export const DRAW_TIMEOUT_MS = 90000;
+
 export async function drawPicture(env, sentence) {
   if (imagesAreMock(env)) {
     return { ok: true, bytes: new TextEncoder().encode(placeholderSvg(sentence)), contentType: 'image/svg+xml' };
@@ -39,6 +41,9 @@ export async function drawPicture(env, sentence) {
           imageConfig: { aspectRatio: '1:1' },
         },
       }),
+      // Shorter than the 2 minutes a drawing claim lasts in whispers.js, so a late
+      // picture can never land after the team has been let to try again.
+      signal: AbortSignal.timeout(DRAW_TIMEOUT_MS),
     });
   } catch (err) {
     console.error('Gemini request failed', err);

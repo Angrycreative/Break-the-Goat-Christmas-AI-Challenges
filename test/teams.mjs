@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { createMemoryKV } from '../src/store.js';
 import { assignTeams } from '../src/roster.js';
+import { withPin, rememberPin } from './pins.mjs';
 
 const env = { MOCK: '1', ACCESS_CODE: 'jul2026', HOST_CODE: 'tomten', STATE: createMemoryKV() };
 const request = async (path, body, headers = { 'x-access-code': 'jul2026' }) => {
   const res = await worker.fetch(new Request('http://x/api/' + path, {
     method: body ? 'POST' : 'GET',
     headers: { 'content-type': 'application/json', ...headers },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? JSON.stringify(withPin(env, body)) : undefined,
   }), env);
-  return { status: res.status, data: await res.json() };
+  const data = await res.json();
+  rememberPin(env, body, data);
+  return { status: res.status, data };
 };
 const host = (action, extra = {}) => request('host/teams', { action, ...extra }, { 'x-host-code': 'tomten' });
 

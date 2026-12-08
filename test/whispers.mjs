@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { createMemoryKV } from '../src/store.js';
 import { STYLE_PROMPT } from '../src/images.js';
+import { withPin, rememberPin } from './pins.mjs';
 
 const env = { MOCK: '1', ACCESS_CODE: 'jul2026', HOST_CODE: 'tomten', RATE_LIMIT_PER_MINUTE: '1000', STATE: createMemoryKV() };
 
@@ -12,12 +13,14 @@ const request = async (path, body, headers = { 'x-access-code': 'jul2026' }, e =
     new Request('http://x/api/' + path, {
       method: body ? 'POST' : 'GET',
       headers: { 'content-type': 'application/json', ...headers },
-      body: body ? JSON.stringify(body) : undefined,
+      body: body ? JSON.stringify(withPin(e, body)) : undefined,
     }),
     e,
   );
   const type = res.headers.get('content-type') || '';
-  return { status: res.status, data: type.includes('json') ? await res.json() : await res.arrayBuffer(), type };
+  const data = type.includes('json') ? await res.json() : await res.arrayBuffer();
+  rememberPin(e, body, data);
+  return { status: res.status, data, type };
 };
 const host = (action, extra = {}, e = env) => request('host/whispers', { action, ...extra }, { 'x-host-code': 'tomten' }, e);
 const state = (team, e = env) => request('whispers/state', { team }, undefined, e);

@@ -67,6 +67,7 @@
   td.rank { font-family: var(--heading); font-weight: 700; font-size: 20px; width: 56px; }
   td.team { font-weight: 800; font-size: 17px; }
   .badge { display: inline-block; margin-left: 8px; background: var(--gold); color: var(--ink); font-family: var(--heading); font-weight: 600; font-size: 13px; padding: 2px 10px; border-radius: 999px; }
+  .pin-btn { margin-left: 8px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; font-size: 12px; padding: 1px 8px; border-radius: 999px; cursor: pointer; opacity: 0.7; font-variant-numeric: tabular-nums; }
   .table-scroll { overflow-x: auto; }
   .empty { padding: 28px; text-align: center; color: var(--ink-soft); }
 
@@ -1235,6 +1236,14 @@
       const name = el('td', 'team', t.name);
       if (firstFinished && firstFinished.slug === t.slug) name.append(el('span', 'badge', 'Saved Christmas first'));
       else if (t.finishedAt) name.append(el('span', 'badge', 'Finished'));
+      // The PIN stays hidden until asked for: this page is often shared on screen.
+      if (t.pin) {
+        const pin = el('button', 'pin-btn', 'PIN');
+        pin.type = 'button';
+        pin.title = 'Show this team\'s PIN, for a driver who lost it';
+        pin.addEventListener('click', () => { pin.textContent = pin.textContent === 'PIN' ? t.pin : 'PIN'; });
+        name.append(' ', pin);
+      }
       tr.append(name);
 
       const progress = el('td');

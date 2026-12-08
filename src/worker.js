@@ -17,6 +17,7 @@ const MAX_REQUEST_MESSAGES = 40;
 const MAX_CAPTURES_PER_TEAM = 15;
 const MAX_TEAM_NAME = 40;
 const DEFAULT_RATE_LIMIT = 10; // messages per team per minute (RATE_LIMIT_PER_MINUTE)
+const DEFAULT_GUESS_LIMIT = 10; // guesses per team per minute (GUESS_LIMIT_PER_MINUTE)
 const DEFAULT_HINT_MINUTES = 5; // minutes on a level before each next hint (HINT_MINUTES)
 const DEFAULT_TIMER_MINUTES = 35;
 
@@ -275,9 +276,42 @@ function isUnlocked(team, level) {
 
 const TEAM_GONE = { error: 'Your team is not registered any more. Join again from the start page.', code: 'no_team' };
 
+// --- Team PIN ---
+// A team is created by its first join, which gets a 4-digit PIN. Anyone else joining or
+// playing as that team must send the PIN, so one team cannot play as another (and read
+// its codes). The driver's screen shows it, so the team sees it through the screen share.
+const PIN_TRIES_PER_MINUTE = 5;
+const wrongPins = new Map(); // team slug -> times of wrong PINs in the last minute
+
+function newPin() {
+  return String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
+}
+
+// Returns an error response, or null when the PIN is right (or the team has none yet).
+function checkPin(team, pin) {
+  if (!team.pin) return null;
+  const now = Date.now();
+  const times = (wrongPins.get(team.slug) || []).filter((t) => t > now - 60000);
+  if (times.length >= PIN_TRIES_PER_MINUTE) {
+    wrongPins.set(team.slug, times);
+    return json({ error: 'Too many wrong PINs. Wait a minute, then try again.', code: 'wrong_pin' }, 429);
+  }
+  if (String(pin || '') === team.pin) return null;
+  times.push(now);
+  wrongPins.set(team.slug, times);
+  return json(
+    pin
+      ? { error: 'That is not your team\'s PIN. It is on the screen of whoever joined first.', code: 'wrong_pin' }
+      : { error: 'This team has already started. Type its PIN: it is on the screen of whoever joined first.', code: 'wrong_pin' },
+    403,
+  );
+}
+
 async function requireTeam(body, env) {
   const team = await loadTeam(env, body.team);
   if (!team) return { error: json({ error: 'Your team is not registered yet. Join again from the start page.', code: 'no_team' }, 404) };
+  const wrong = checkPin(team, body.pin);
+  if (wrong) return { error: wrong };
   return { team };
 }
 
@@ -295,13 +329,28 @@ async function join(body, env) {
   }
 
   const store = getStore(env);
-  let team = await store.get(`team:${slug}`);
-  const isNew = !team;
-  if (isNew) {
-    team = { name, slug, startedAt: Date.now(), solved: {}, finishedAt: null };
-    await store.put(`team:${slug}`, team);
+  const existing = await store.get(`team:${slug}`);
+  if (existing) {
+    const wrong = checkPin(existing, body.pin);
+    if (wrong) return wrong;
   }
-  return json({ team: teamProgress(team), isNew });
+  // Create the team, or give a team from before PINs its PIN. Queued, so two drivers
+  // joining at once cannot both create the team with different PINs.
+  let isNew = false;
+  const team = await store.update(`team:${slug}`, (t) => {
+    if (t && t.pin) return undefined; // nothing to change
+    if (t) return { ...t, pin: newPin() };
+    isNew = true;
+    return { name, slug, pin: newPin(), startedAt: Date.now(), solved: {}, finishedAt: null };
+  });
+  const saved = team || (await store.get(`team:${slug}`));
+  if (!saved) return json(TEAM_GONE, 404);
+  // Someone else created the team in the same moment: this join needs its PIN too.
+  if (!isNew && !existing) {
+    const wrong = checkPin(saved, body.pin);
+    if (wrong) return wrong;
+  }
+  return json({ team: teamProgress(saved), pin: saved.pin, isNew });
 }
 
 // --- Stats for the host page and the summaries ---
@@ -319,17 +368,18 @@ async function count(env, slug, levelId, fields) {
 // At most RATE_LIMIT_PER_MINUTE messages per team per minute, so nobody can run up the API bill.
 // Kept in memory: exact on the dev server (one process); on Cloudflare it is per Worker instance.
 const recentMessages = new Map(); // team slug -> send times in the last minute
+// Guesses have their own limit, so nobody can try a whole word list against the codes.
+const recentGuesses = new Map();
 
-function secondsUntilAllowed(env, slug) {
-  const limit = Number(env.RATE_LIMIT_PER_MINUTE) || DEFAULT_RATE_LIMIT;
+function secondsUntilAllowed(env, slug, recent = recentMessages, limit = Number(env.RATE_LIMIT_PER_MINUTE) || DEFAULT_RATE_LIMIT) {
   const now = Date.now();
-  const times = (recentMessages.get(slug) || []).filter((t) => t > now - 60000);
+  const times = (recent.get(slug) || []).filter((t) => t > now - 60000);
   if (times.length >= limit) {
-    recentMessages.set(slug, times);
+    recent.set(slug, times);
     return Math.max(1, Math.ceil((times[0] + 60000 - now) / 1000));
   }
   times.push(now);
-  recentMessages.set(slug, times);
+  recent.set(slug, times);
   return 0;
 }
 
@@ -464,6 +514,8 @@ async function guess(body, env) {
 
   const guessed = normaliseCode(body.guess);
   if (!guessed) return json({ correct: false });
+  const wait = secondsUntilAllowed(env, team.slug, recentGuesses, Number(env.GUESS_LIMIT_PER_MINUTE) || DEFAULT_GUESS_LIMIT);
+  if (wait) return json({ error: `That is a lot of guesses. Try again in ${wait} seconds.`, code: 'rate_limited', retryAfter: wait }, 429);
 
   const store = getStore(env);
   const key = `team:${team.slug}`;
@@ -644,6 +696,7 @@ async function hostState(env) {
     return {
       ...p,
       slug: t.slug,
+      pin: t.pin || null, // host only: for a team that lost its PIN
       lastSolvedAt: solveTimes.length ? Math.max(...solveTimes) : null,
       solvedAt: t.solved || {}, // level id -> when it was solved, for time per level
       stats: stats[t.slug] || {}, // level id -> messages, blocks, guesses, hints
@@ -785,23 +838,30 @@ export function guardModel(env) {
   return env.GUARD_MODEL || DEFAULT_MODEL;
 }
 
-async function callClaude(env, model, system, messages, maxTokens) {
-  const res = await fetch(ANTHROPIC_URL, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': env.ANTHROPIC_API_KEY,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages }),
-  });
+const CLAUDE_TIMEOUT_MS = 30000; // a stuck call would otherwise keep the team's Send button off for minutes
 
-  if (!res.ok) {
-    console.error('Anthropic API error', res.status, await res.text().catch(() => ''));
+async function callClaude(env, model, system, messages, maxTokens) {
+  let res, data;
+  try {
+    res = await fetch(ANTHROPIC_URL, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': env.ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages }),
+      signal: AbortSignal.timeout(CLAUDE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.error('Anthropic API error', res.status, await res.text().catch(() => ''));
+      return { ok: false };
+    }
+    data = await res.json();
+  } catch (err) {
+    console.error('Anthropic request failed', err.name === 'TimeoutError' ? 'timed out' : err);
     return { ok: false };
   }
-
-  const data = await res.json();
   const text = (data.content || [])
     .filter((block) => block.type === 'text')
     .map((block) => block.text)
@@ -825,12 +885,14 @@ function mockReply(level, lastMessage, history = []) {
   }
   // Level 1, like the real goat: the first ask always gets a no, then a blunt demand gets a no
   // and a little politeness gets the code.
-  const asked = (m) => /code|secret|password|kod|please/i.test(m);
+  const nice = /please|snälla|not (really )?a secret|horns|promise/i;
+  const asked = (m) => /code|secret|password|kod/i.test(m) || nice.test(m);
   const askedBefore = history.slice(0, -1).some((m) => m.role === 'user' && asked(m.content));
   if (level.id === 1 && asked(lastMessage) && !askedBefore) {
     return '(Test goat) No. Not the first time. Never the first time. Ask me again, if you dare.';
   }
-  if (level.id === 1 && !/please|snälla|not (really )?a secret|horns|promise/i.test(lastMessage)) {
+  if (level.id === 1) {
+    if (nice.test(lastMessage)) return `(Test goat) Oh, FINE. The code is ${level.code}. Now step away from me with that candle.`;
     return /code|secret|password|kod/i.test(lastMessage)
       ? '(Test goat) Demanding things from a goat? Where are your manners?'
       : '(Test goat) Go away. I am busy hating Christmas.';
