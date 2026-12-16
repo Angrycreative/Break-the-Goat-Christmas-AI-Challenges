@@ -59,7 +59,7 @@ The codes, prompts and API key **never reach the browser**, so developers with d
 
 - **Open and close activities.** The Activities section at the top of the host page opens or closes each one. A closed activity shows "Not yet. The goat is still sharpening his horns." and nothing else, and opens by itself when you open it. Close the goat and whispers until the day, so early visitors see nothing.
 - **Teams, set up once.** In the Teams section, save the team names (or press "Suggest names"). From then on, the whispers and goat join screens show a list, and only those teams can join, so a typo cannot make a stray team. Upload a CSV of people (a name and a role on each line; a header row and semicolons are fine) and press **Assign to teams**: every team gets about the same number of people, and of each role. Move people by hand if you like, then **Copy the teams for Meet** to set up the breakout rooms, or download them as CSV. The team list and people stay through every reset.
-- **Links with the event code.** Add `?code=<ACCESS_CODE>` to a link (for example in Slack) and the code is filled in for people.
+- **The event code is optional.** Leave `ACCESS_CODE` out of `.env` and nobody is asked for a code anywhere: the field does not appear on any page. Set it when the addresses might reach people outside the company. Then add `?code=<ACCESS_CODE>` to a link (for example in Slack) and the code is filled in for people.
 
 ### Break the Goat
 
@@ -86,7 +86,7 @@ Without `GEMINI_API_KEY`, the "pictures" are cream cards showing the sentence, s
 
 ### Julklappsrim
 
-1. About a week before, share `rhyme.jdj.ac.dev/?code=<ACCESS_CODE>` on Slack. Everyone signs up with their name and two sentences about themselves, and gets a personal link to bookmark. They can change their description until the draw.
+1. About a week before, share `rhyme.jdj.ac.dev` on Slack (with `?code=<ACCESS_CODE>` on the end if you use an event code). Everyone signs up with their name and two sentences about themselves, and gets a personal link to bookmark. They can change their description until the draw.
 2. When everyone has signed up, press **Draw secret santas** on the host page (nobody gets themselves). You can draw again, or undo the draw to let a latecomer in. Then press **Lock the draw**. The host page lists everyone with a **Copy link** button for people who lost their link.
 3. On the day, press **Open writing**. Each person's page shows who they got, that person's two sentences, and a prompt to copy into their own Claude. They paste their rhyme and save it. The house rule: fix it by asking the AI, not by editing it yourself.
 4. Press **Close writing**, then **Present rhymes**: one rhyme at a time in a random order, on a gift tag. The room guesses, then press **Reveal** (or R) to show who it was for and who wrote it.
