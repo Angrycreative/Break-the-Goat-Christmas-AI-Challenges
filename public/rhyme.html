@@ -113,7 +113,7 @@
       </div>
       <div class="field" id="accessWrap" hidden>
         <label for="accessInput">Event code</label>
-        <input id="accessInput" type="password" autocomplete="off" placeholder="From the Slack message">
+        <input id="accessInput" type="password" autocomplete="off" placeholder="From the invitation">
       </div>
       <button class="btn btn-red" type="submit">Sign me up</button>
       <p class="error" id="registerError" role="alert"></p>
@@ -275,7 +275,7 @@
     e.preventDefault();
     if (state.accessRequired && !state.access) {
       state.access = $('accessInput').value.trim();
-      if (!state.access) { $('registerError').textContent = 'Enter the event code from the Slack message.'; $('accessInput').focus(); return; }
+      if (!state.access) { $('registerError').textContent = 'Enter the event code from the invitation.'; $('accessInput').focus(); return; }
       store.set('access', state.access);
     }
     try {

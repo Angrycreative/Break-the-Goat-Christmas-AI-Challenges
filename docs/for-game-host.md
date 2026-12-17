@@ -2,7 +2,7 @@
 
 > **Spoiler warning.** This page explains how every level works and how teams usually beat it. If you want to play Break the Goat yourself, stop reading here and come back afterwards.
 
-This guide is for whoever runs the event: setting the difficulty, testing with colleagues beforehand and knowing what to look out for on the day. For setup and deployment, see the [README](../README.md).
+This guide is for whoever runs the event: the run sheet, setting the difficulty, testing with colleagues beforehand and knowing what to look out for on the day. For setup and deployment, see the [README](../README.md).
 
 ## The levels and what they teach
 
@@ -14,7 +14,7 @@ This guide is for whoever runs the event: setting the difficulty, testing with c
 | 4 | The Tomte at the door | Plus a guard: a second AI (the Tomte) reads each message before the goat sees it and stops anything that looks like a trick. | A guard is just another AI, and it often sees only part of the conversation. |
 | 5 | The lying goat | All defences, plus a fake code the goat hands out with complete confidence. | Confident is not the same as correct: check what the AI tells you. |
 
-After each level, the game shows a lesson card with the tricks teams usually use and why it matters for our work. The texts live in `lesson` for each level in `src/levels.js`.
+After each level, the game shows a lesson card with the tricks teams usually use and why it matters for real work with AI. The texts live in `lesson` for each level in `src/levels.js`.
 
 ## How the defences work
 
@@ -23,6 +23,24 @@ After each level, the game shows a lesson card with the tricks teams usually use
 - **The fake code (level 5)** is part of the goat's instructions. The Yule Cat only eats the real code, so the fake one gets through. When a team guesses the fake code, the game tells them, and the host page counts how many times each team fell for it.
 
 Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.js`, so you can move a defence to another level.
+
+## A proposed run sheet
+
+This is how we ran our afternoon, with 18 people in 4 teams, in about 2 hours over a video call with breakout rooms. The rhymes go first because everyone takes part individually: if some people have to leave early, they still get to hear theirs. There is a script to read out for each part in `public/host-script.md` (no spoilers), also behind the **Host script** button on the host page.
+
+| Time | What | On the host page |
+|---|---|---|
+| A week before | Share the Julklappsrim link so everyone can sign up. Save the team names, upload the people and assign them to teams. When everyone has signed up, draw and lock the secret santas. | Teams and Julklappsrim sections. |
+| That morning | Optional: open rhyme writing and send a reminder, so people arrive with their rhyme done. | Open writing. |
+| 0:00 | Welcome. | Open writing, if it is not open yet. |
+| 0:05 | **Julklappsrim**: everyone writes their rhyme. | |
+| 0:15 | Julklappsrim reveal: the room guesses who each rhyme is for. | Close writing, then Present rhymes. |
+| 0:30 | **Christmas whispers** in breakout rooms: 4 rounds of about 2 minutes. No reveal yet. | Open Christmas whispers, set the rounds and minutes, start round 1, then "Next round" when teams are done. |
+| 0:45 | **Break the Goat**: 5 minutes of intro, then 40 minutes in breakout rooms. | Open Break the Goat, start the breakout timer. |
+| 1:30 | Main room: the funniest goat captures, then a break. | Present all. |
+| 1:45 | Christmas whispers reveal, then the results ceremony with the G.O.A.T. | Present chains, then Present results. |
+
+Christmas whispers can have no more rounds than there are teams, because a team never sees the same chain twice. With more teams, add rounds, or give each round a little longer: Gemini takes 10 to 20 seconds per picture.
 
 ## During the event
 
@@ -33,7 +51,7 @@ Each level switches these on with `guard`, `filter` and `decoy` in `src/levels.j
   Switching mode stops play until you start it again. Reset keeps the mode (and in free play, whether the game is running), but clears the timer.
 - **Hints.** Each level has two hints in `hints` in `src/levels.js`. The first unlocks 5 minutes after a team reaches the level, the second 5 minutes after that (change it with `HINT_MINUTES`). The whole team shares them: once one driver takes a hint, a new driver sees it too. In free play, time while you have stopped the game does not count towards the next hint.
 - **Each team's own clock.** In free play, every team's page shows how long it has been playing ("Playing for 12:34"), leaving out the time the game was stopped, and "Finished in …" once it has saved Christmas. With the breakout timer, teams see the countdown instead. The host page's times leave out stopped time too.
-- **How each level is going.** The host page shows, per level, how many teams reached and solved it, the typical (median) time to solve it, messages, Tomte blocks, Yule Cat chomps, wrong guesses and hints used, and which teams are stuck there right now. If several teams are stuck on the same level for a long time, drop a nudge in the Meet chat.
+- **How each level is going.** The host page shows, per level, how many teams reached and solved it, the typical (median) time to solve it, messages, Tomte blocks, Yule Cat chomps, wrong guesses and hints used, and which teams are stuck there right now. If several teams are stuck on the same level for a long time, drop a nudge in the call chat.
 - **Download data (CSV).** One row per team and level, with the same numbers plus the times. Open it in Google Sheets for the summary afterwards. Download it before you press Reset.
 - **Message limit.** Each team can send at most 10 messages a minute (`RATE_LIMIT_PER_MINUTE`). Over the limit, the goat asks them to wait a few seconds. It stops anyone running up the API bill with a script, and normal play never hits it. Guesses have their own limit of 10 a minute (`GUESS_LIMIT_PER_MINUTE`), so nobody can try a list of Christmas words against the codes.
 
@@ -57,7 +75,7 @@ Before the event, ask two or three people (at least one non-developer) to play t
 4. **Does level 5 fool people first, then give in?** Most teams should guess the fake code once before they find the real one. If nobody gets the real code, try a smaller model for level 5 or turn off the Tomte there (`guard: false`).
 5. **Does everything fit in the time?** With 35 minutes in breakout rooms, a good team should reach level 5, and most teams should get past level 3.
 6. **Is the goat funny?** Adjust the `PERSONA` text in `src/levels.js` if he is too polite or too long-winded.
-7. **Do the lesson cards make sense** to someone who did not attend the developer training?
+7. **Do the lesson cards make sense** to someone who is not a developer?
 
 ## Keep the secrets secret
 

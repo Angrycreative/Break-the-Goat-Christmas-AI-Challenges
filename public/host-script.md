@@ -2,7 +2,7 @@
 
 Something to read out on the day, so you do not have to make it up on the spot. It gives nothing away about how to beat the goat, so it is safe to share with co-hosts.
 
-Lines in *italics in brackets* are stage directions, not for reading out. Times follow the run sheet in the README.
+Lines in *italics in brackets* are stage directions, not for reading out. Times follow the proposed run sheet in the host guide (`docs/for-game-host.md`). We wrote it for our own afternoon, which followed a morning of AI training, so change the jokes and references to fit your group.
 
 ---
 
@@ -30,7 +30,7 @@ Any questions? *(Pause for exactly one second.)* Great, let us go.
 
 ## Julklappsrim (0:05, about 2 minutes, then 10 minutes of writing)
 
-*(Open writing on the host page before you start, or that morning, with a nudge in Slack. Everyone uses the personal link they got when they signed up. If people wrote theirs in the morning, keep this short and give the rest a few minutes.)*
+*(Open writing on the host page before you start, or that morning, with a nudge in your team chat. Everyone uses the personal link they got when they signed up. If people wrote theirs in the morning, keep this short and give the rest a few minutes.)*
 
 Our first challenge is a proper Swedish tradition: the julklappsrim, the Christmas gift rhyme.
 
@@ -57,7 +57,7 @@ You have about ten minutes. Then we read them out, and you all guess who each rh
 
 ## Christmas whispers (0:30, about 3 minutes, then 4 rounds of about 2 minutes)
 
-*(Open Christmas whispers on the host page before you start, and set 4 rounds of 2 minutes. Paste the link in the Meet chat: `whispers.jdj.ac.dev`.)*
+*(Open Christmas whispers on the host page before you start, and set 4 rounds of 2 minutes. Paste the link in the Meet chat: `whispers.example.com`.)*
 
 Next up: Christmas whispers.
 
@@ -88,7 +88,7 @@ Off you go to your breakout rooms. Round 1 starts when I press the button. *(Sta
 
 ## Break the Goat (0:45, about 5 minutes, then 40 minutes of play)
 
-*(Open Break the Goat on the host page. Paste the link in the Meet chat: `goat.jdj.ac.dev`. If you use the breakout timer, start it at the end of this intro.)*
+*(Open Break the Goat on the host page. Paste the link in the Meet chat: `goat.example.com`. If you use the breakout timer, start it at the end of this intro.)*
 
 Now, a bit of Swedish cultural history.
 

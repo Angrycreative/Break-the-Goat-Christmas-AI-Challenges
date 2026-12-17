@@ -21,7 +21,7 @@ Angry Creative's Christmas AI afternoon: three activities on one server. **Break
 
 One Worker (`src/worker.js`) serves `/api/*` and routes to `src/whispers.js` and `src/rhyme.js` for those activities; everything else is static files from `public/` (Workers Assets on Cloudflare, a small file server in `dev-server.mjs` locally). `dev-server.mjs` wraps Node requests in Fetch `Request` objects and calls the same `worker.fetch(request, env)`, so local and deployed behaviour share one code path. `env` is the only configuration channel.
 
-The event runs on the dev server behind Apache vhosts (`goat.`, `whispers.`, `rhyme.jdj.ac.dev`, all proxied to one port with `ProxyPreserveHost`). `dev-server.mjs` picks the page for `/` from the first label of the `Host` header (`SITE_PAGES`); `/goat`, `/whispers`, `/rhyme` work locally, and `/host` is shared. Each activity has an open/closed switch (`event:activities`, `activities()` in `worker.js`); closed activities refuse their endpoints with code `closed`, and their pages show a "not yet" screen that polls `/api/activities` and reloads when opened.
+Under Node, the activities can each have their own address behind a reverse proxy (for example `goat.`, `whispers.` and `rhyme.example.com`, all proxied to one port with the original `Host` header kept). `dev-server.mjs` picks the page for `/` from the first label of the `Host` header (`SITE_PAGES`); `/goat`, `/whispers`, `/rhyme` work locally, and `/host` is shared. Each activity has an open/closed switch (`event:activities`, `activities()` in `worker.js`); closed activities refuse their endpoints with code `closed`, and their pages show a "not yet" screen that polls `/api/activities` and reloads when opened.
 
 ### Invariants
 
