@@ -16,15 +16,15 @@ There is a host script to read out: a welcome and an intro for each activity. Op
 
 | Time | What | On the host page |
 |---|---|---|
-| Before | Save the team names, upload the people, assign them to teams. | Teams section. |
-| 0:00 | Welcome. Each team's driver picks their team on the whispers and goat pages. | Open Christmas whispers and Break the Goat. |
-| 0:05 | **Christmas whispers** in breakout rooms: 5 rounds of about 4 minutes. No reveal yet. | Start round 1, then "Next round" when teams are done. |
-| 0:25 | **Break the Goat**: 5 minutes of intro, then 40 minutes in breakout rooms. | Start the breakout timer. |
-| 1:10 | Main room: the funniest goat captures. | Present all. |
-| 1:20 | Break. | |
-| 1:25 | **Julklappsrim**: everyone writes their rhyme. | Open writing. |
-| 1:35 | Julklappsrim reveal: guess who each rhyme is for. | Close writing, then Present rhymes. |
-| 1:50 | Christmas whispers reveal, then the results ceremony with the G.O.A.T. | Present chains, then Present results. |
+| Before | Save the team names, upload the people, assign them to teams. Lock the rhyme draw. | Teams and Julklappsrim sections. |
+| Morning | Optional: open rhyme writing and post a reminder in Slack, so people arrive with their rhyme done. | Open writing. |
+| 0:00 | Welcome. Rhymes go first, while everyone is still here: some people may have to leave early. | Open writing, if it is not open yet. |
+| 0:05 | **Julklappsrim**: everyone writes their rhyme. | |
+| 0:15 | Julklappsrim reveal: guess who each rhyme is for. | Close writing, then Present rhymes. |
+| 0:30 | **Christmas whispers** in breakout rooms: 4 rounds of about 2 minutes (no more rounds than teams). No reveal yet. | Open Christmas whispers, start round 1, then "Next round" when teams are done. |
+| 0:45 | **Break the Goat**: 5 minutes of intro, then 40 minutes in breakout rooms. | Open Break the Goat, start the breakout timer. |
+| 1:30 | Main room: the funniest goat captures, then a break. | Present all. |
+| 1:45 | Christmas whispers reveal, then the results ceremony with the G.O.A.T. | Present chains, then Present results. |
 
 ## Break the Goat
 
@@ -169,7 +169,7 @@ This gives a URL like `https://break-the-goat.<account>.workers.dev`. It runs on
 
 Each message to the goat costs roughly a third of a US cent with Haiku. On levels 4 and 5 every message also goes to the Tomte, which adds a little. If 10 teams send 150 messages each, that is about 5 to 8 US dollars for the whole event. A bigger model costs several times more per message, so using it on one level only keeps the total low.
 
-Christmas whispers: about 0.034 US dollars per picture with `gemini-3.1-flash-lite-image` (Gemini's pricing page, December 2026). 8 teams × 5 rounds is 40 pictures, about 1.35 US dollars, plus a few retries.
+Christmas whispers: about 0.034 US dollars per picture with `gemini-3.1-flash-lite-image` (Gemini's pricing page, December 2026). 4 teams × 4 rounds is 16 pictures, about 0.55 US dollars; even 8 teams × 5 rounds is only 40 pictures, about 1.35 US dollars, plus a few retries.
 
 ## Testing with colleagues
 
