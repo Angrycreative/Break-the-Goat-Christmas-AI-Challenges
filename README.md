@@ -12,6 +12,8 @@ Each address shows its own activity; `/host` on any of them is the shared host p
 
 ## The afternoon (about 2 hours)
 
+There is a host script to read out: a welcome and an intro for each activity. Open it from the **Host script** button on the host page (it opens in its own tab, so it stays off the screen you share), or read [`public/host-script.md`](public/host-script.md). It contains no spoilers.
+
 | Time | What | On the host page |
 |---|---|---|
 | Before | Save the team names, upload the people, assign them to teams. | Teams section. |

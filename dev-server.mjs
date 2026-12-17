@@ -85,7 +85,7 @@ env.STATE = createMemoryKV(saved, (data) => {
 
 const SITE_PAGES = { goat: 'index.html', whispers: 'whispers.html', rhyme: 'rhyme.html' };
 
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.avif': 'image/avif', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.avif': 'image/avif', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.md': 'text/markdown; charset=utf-8' };
 
 async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host script – Break the Goat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #0F1B2D; --night-2: #16263D; --night-line: #3A4A63;
+    --cream: #FFF6E5; --cream-line: #D9C7A6; --ink: #2A1A10; --ink-soft: #6B5238;
+    --red: #C8202F; --gold: #F4C15D; --muted-on-night: #B8C4D6;
+    --display: 'Mountains of Christmas', Fredoka, serif;
+    --heading: Fredoka, system-ui, sans-serif;
+    --body: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --size: 20px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-padding-top: 90px; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; color: var(--cream); font: 16px/1.5 var(--body); background: var(--night); }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  .bar { position: sticky; top: 0; z-index: 2; background: var(--night); border-bottom: 1px solid var(--night-line); }
+  .bar-inner { max-width: 860px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .bar-title { font-family: var(--heading); font-weight: 700; color: var(--gold); font-size: 18px; margin-right: auto; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--night-line); background: var(--night-2); border-radius: 999px; padding: 4px 12px; font-family: var(--heading); font-weight: 500; font-size: 15px; cursor: pointer; text-decoration: none; color: var(--cream); }
+  .chip:hover, .chip[aria-current="true"] { border-color: var(--gold); color: var(--gold); }
+  .size { display: flex; gap: 4px; }
+  .size button { width: 40px; height: 34px; border-radius: 10px; border: 1px solid var(--night-line); background: var(--night-2); cursor: pointer; font-family: var(--heading); font-weight: 600; }
+
+  @media (max-width: 560px) {
+    .bar-title { display: none; }
+    .bar-inner { flex-wrap: nowrap; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; flex: 1; scrollbar-width: none; }
+    .chip { white-space: nowrap; }
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 24px 120px; }
+  .card { background: var(--cream); color: var(--ink); border-radius: 22px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.35); margin-bottom: 28px; }
+  .stripe { height: 12px; background: repeating-linear-gradient(135deg, var(--red) 0 14px, var(--cream) 14px 28px); }
+  .card-body { padding: 24px 32px 30px; font-size: var(--size); line-height: 1.6; }
+  @media (max-width: 560px) { .card-body { padding: 18px 18px 22px; } .bar-inner, main { padding-left: 14px; padding-right: 14px; } }
+  .card-body > * { margin: 0 0 .8em; }
+  .card-body > *:last-child { margin-bottom: 0; }
+  h1 { font-family: var(--display); color: var(--gold); font-size: 48px; line-height: 1.1; margin: 0 0 12px; }
+  h2 { font-family: var(--heading); font-weight: 700; font-size: 1.35em; color: var(--red); line-height: 1.25; }
+  .intro { color: var(--muted-on-night); font-size: 17px; margin-bottom: 24px; }
+  .intro p { margin: 0 0 8px; }
+  ul { padding-left: 1.2em; }
+  li { margin-bottom: .4em; }
+  strong { font-weight: 800; }
+  code { font-family: ui-monospace, monospace; font-size: .9em; background: rgba(42,26,16,.08); padding: 1px 6px; border-radius: 6px; }
+  /* Stage directions: not for reading out. */
+  .direction { font-size: .8em; color: var(--ink-soft); background: rgba(42,26,16,.06); border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; padding: 8px 14px; }
+  .direction em, em.direction-inline { font-style: italic; }
+  em.direction-inline { color: var(--ink-soft); font-size: .85em; }
+  .error { color: #FF9A8A; }
+  @media print {
+    .bar { display: none; }
+    body { background: #FFFFFF; }
+    .card { box-shadow: none; break-inside: auto; }
+    .intro { color: #444444; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="bar-inner">
+    <p class="bar-title">Host script</p>
+    <nav class="chips" id="chips" aria-label="Sections"></nav>
+    <div class="size" role="group" aria-label="Text size">
+      <button type="button" id="smaller" aria-label="Smaller text">A−</button>
+      <button type="button" id="bigger" aria-label="Bigger text">A+</button>
+    </div>
+  </div>
+</div>
+<main id="main">
+  <p id="loading">Loading the script…</p>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const main = $('main');
+
+  // Text size, remembered in this browser.
+  const SIZES = [16, 18, 20, 23, 26, 30];
+  let size = Number(localStorage.getItem('script:size')) || 20;
+  const applySize = () => {
+    document.documentElement.style.setProperty('--size', size + 'px');
+    try { localStorage.setItem('script:size', String(size)); } catch { /* ignore */ }
+  };
+  const step = (d) => {
+    const i = SIZES.indexOf(size);
+    size = SIZES[Math.min(SIZES.length - 1, Math.max(0, (i === -1 ? 2 : i) + d))];
+    applySize();
+  };
+  $('smaller').addEventListener('click', () => step(-1));
+  $('bigger').addEventListener('click', () => step(1));
+  applySize();
+
+  // A small Markdown reader for the script: headings, rules, lists, paragraphs, and
+  // **bold**, *italic*, `code` and [links](url) inside them. Built with DOM nodes, never innerHTML.
+  function inline(text, parent) {
+    const pattern = /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(`([^`]+)`)|(\[([^\]]+)\]\(([^)]+)\))/g;
+    let last = 0;
+    for (const m of text.matchAll(pattern)) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      if (m[1]) { const b = document.createElement('strong'); inline(m[2], b); parent.append(b); }
+      else if (m[3]) {
+        const em = document.createElement('em');
+        if (/^\(.*\)$/.test(m[4])) em.className = 'direction-inline';
+        inline(m[4], em);
+        parent.append(em);
+      }
+      else if (m[5]) { const c = document.createElement('code'); c.textContent = m[6]; parent.append(c); }
+      else if (m[7]) {
+        const a = document.createElement('a');
+        a.textContent = m[8];
+        if (/^https?:\/\//.test(m[9])) { a.href = m[9]; a.target = '_blank'; a.rel = 'noopener'; }
+        parent.append(a);
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+
+  function render(markdown) {
+    main.textContent = '';
+    const blocks = markdown.replace(/\r\n/g, '\n').split(/\n{2,}/);
+    const intro = document.createElement('div');
+    intro.className = 'intro';
+    main.append(intro);
+    let target = intro; // before the first "##", text goes in the intro
+    const sections = [];
+
+    for (const raw of blocks) {
+      const block = raw.trim();
+      if (!block || block === '---') continue;
+      if (block.startsWith('# ')) {
+        const h = document.createElement('h1');
+        inline(block.slice(2), h);
+        main.insertBefore(h, intro);
+        continue;
+      }
+      if (block.startsWith('## ')) {
+        const title = block.slice(3);
+        const card = document.createElement('section');
+        card.className = 'card';
+        card.id = 's' + sections.length;
+        card.setAttribute('aria-labelledby', card.id + '-h');
+        const body = document.createElement('div');
+        body.className = 'card-body';
+        const h = document.createElement('h2');
+        h.id = card.id + '-h';
+        inline(title, h);
+        const stripe = document.createElement('div');
+        stripe.className = 'stripe';
+        body.append(h);
+        card.append(stripe, body);
+        main.append(card);
+        target = body;
+        sections.push({ id: card.id, title: title.replace(/\s*\(.*\)\s*$/, '') });
+        continue;
+      }
+      const lines = block.split('\n');
+      if (lines.every((l) => /^\s*- /.test(l))) {
+        const ul = document.createElement('ul');
+        for (const l of lines) { const li = document.createElement('li'); inline(l.replace(/^\s*- /, ''), li); ul.append(li); }
+        target.append(ul);
+        continue;
+      }
+      const p = document.createElement('p');
+      const text = lines.join(' ');
+      // A paragraph that is only a stage direction gets its own look.
+      if (/^\*\(.*\)\*$/.test(text)) { p.className = 'direction'; inline(text.slice(1, -1), p); }
+      else inline(text, p);
+      target.append(p);
+    }
+
+    // Section chips, highlighting the one on screen.
+    const chips = $('chips');
+    chips.textContent = '';
+    for (const s of sections) {
+      const a = document.createElement('a');
+      a.className = 'chip';
+      a.href = '#' + s.id;
+      a.textContent = s.title;
+      a.dataset.id = s.id;
+      chips.append(a);
+    }
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        for (const c of chips.children) c.setAttribute('aria-current', String(c.dataset.id === e.target.id));
+      }
+    }, { rootMargin: '-90px 0px -60% 0px' });
+    for (const s of sections) seen.observe($(s.id));
+  }
+
+  fetch('host-script.md', { cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw new Error(); return r.text(); })
+    .then(render)
+    .catch(() => {
+      main.textContent = '';
+      const p = document.createElement('p');
+      p.className = 'error';
+      p.textContent = 'Could not load the script. Is the server running?';
+      main.append(p);
+    });
+})();
+</script>
+</body>
+</html>

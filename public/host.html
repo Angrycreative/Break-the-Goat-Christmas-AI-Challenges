@@ -38,6 +38,7 @@
   .btn-red { background: var(--red); color: #FFFFFF; }
   .btn-gold { background: var(--gold); color: var(--ink); }
   .btn-outline { background: transparent; color: var(--gold); border: 2px solid var(--gold); }
+  a.btn { text-decoration: none; }
   .btn-small { min-height: 38px; padding: 0 14px; font-size: 15px; border-radius: 10px; }
   .btn-quiet { background: transparent; color: var(--ink-soft); border: 1px solid var(--cream-line); }
   .btn:hover { filter: brightness(1.07); }
@@ -226,7 +227,11 @@
 
 <main class="wrap" id="hostView" hidden>
   <section aria-labelledby="actTitle">
-    <div class="section-title"><h2 id="actTitle">Activities</h2></div>
+    <div class="section-title">
+      <h2 id="actTitle">Activities</h2>
+      <!-- Its own tab, so the script stays off the screen you share in Meet. -->
+      <a class="btn btn-outline" href="script.html" target="_blank" rel="noopener">Host script<span class="sr"> (opens in a new tab)</span></a>
+    </div>
     <div class="activities" id="activities"></div>
     <p class="status" style="margin-top: 8px">A closed activity shows "Not yet. The goat is still sharpening his horns." and nothing else. Its page opens by itself when you open it here.</p>
   </section>
