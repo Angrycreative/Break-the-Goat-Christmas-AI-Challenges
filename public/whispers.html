@@ -128,10 +128,10 @@
       <form id="sentenceForm" hidden novalidate>
         <div class="field">
           <label for="sentence" id="sentenceLabel">Your sentence</label>
-          <textarea id="sentence" maxlength="150" aria-describedby="sentenceCounter"></textarea>
+          <textarea id="sentence" maxlength="200" aria-describedby="sentenceCounter"></textarea>
         </div>
         <div class="row" style="margin-top: 10px">
-          <span class="counter" id="sentenceCounter">0 / 150</span>
+          <span class="counter" id="sentenceCounter">0 / 200</span>
           <button class="btn btn-red" type="submit" id="sendBtn">Draw it</button>
         </div>
         <p class="error" id="sentenceError" role="alert"></p>
@@ -152,7 +152,7 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const MAX = 150;
+  const MAX = 200;
   const store = {
     get(key, fallback) { try { const v = localStorage.getItem('whispers:' + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem('whispers:' + key, JSON.stringify(value)); } catch { /* ignore */ } },

@@ -16,7 +16,7 @@
 import { getStore } from './store.js';
 import { drawPicture } from './images.js';
 
-const MAX_SENTENCE = 150;
+const MAX_SENTENCE = 200;
 const DEFAULT_ROUNDS = 5;
 const DEFAULT_ROUND_MINUTES = 4;
 // A "drawing" claim older than this is treated as abandoned (the server stopped mid-drawing),

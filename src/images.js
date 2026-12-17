@@ -8,12 +8,13 @@
 export const DEFAULT_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1/models';
 
-// Prepended to every sentence. The "no text" rule matters: otherwise a team writes
-// "a sign that says SANTA EATING GINGERBREAD" and the next team just reads it.
-export const STYLE_PROMPT =
-  'A simple, flat, cheerful illustration in the style of a hand-drawn Christmas card. ' +
-  'Bold shapes, thick outlines, a limited palette of deep navy, cream, Christmas red and candle gold. ' +
-  'Square format. Do not include any text, letters, numbers or words anywhere in the picture. Draw this: ';
+// Prepended to every sentence. No house style: the team's sentence decides the look,
+// so "an oil painting of…" or "a blurry photo of…" is part of the game.
+// The "no text" rule matters: otherwise a team writes "a sign that says SANTA EATING
+// GINGERBREAD" and the next team just reads it.
+export const PICTURE_PROMPT =
+  'Make a picture of the scene below. If it does not say what kind of picture or style, choose whatever suits it. ' +
+  'Do not include any text, letters, numbers or words anywhere in the picture. The scene: ';
 
 export function imagesAreMock(env) {
   return env.MOCK === '1' || !env.GEMINI_API_KEY;
@@ -35,7 +36,7 @@ export async function drawPicture(env, sentence) {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: STYLE_PROMPT + sentence }] }],
+        contents: [{ parts: [{ text: PICTURE_PROMPT + sentence }] }],
         generationConfig: {
           responseModalities: ['TEXT', 'IMAGE'],
           imageConfig: { aspectRatio: '1:1' },

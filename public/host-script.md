@@ -45,7 +45,7 @@ Here is how it works.
 - **In round 1**, your team writes one sentence about a Christmas scene. Anything you like. The odder, the better. The AI draws it.
 - **Then the picture moves on** to the next team. They only see the picture, not your sentence, and they describe it in their own words. That description becomes a new picture, and so on.
 
-You have about four minutes per round, and one sentence of up to 150 characters. The AI will not put any words in the picture, so no "a sign that says THE ANSWER IS REINDEER". We thought of that. We are very clever.
+You have about four minutes per round, and one sentence of up to 200 characters. The AI will not put any words in the picture, so no "a sign that says THE ANSWER IS REINDEER". We thought of that. We are very clever.
 
 At the end of the afternoon we will look at every chain from start to finish and see how far your Christmas scene travelled. There is an award for the chain that got the most lost in translation.
 

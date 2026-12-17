@@ -79,7 +79,7 @@ Teams play in Google Meet breakout rooms. One person per team (the driver) share
 
 1. Teams join `whispers.jdj.ac.dev` with the same team name as for the goat.
 2. On the host page, check the rounds (default: 5, or fewer if there are fewer teams) and the minutes per round, then press **Start round 1**. The team order is fixed now: teams that join later watch from the side.
-3. Round 1: each team writes one sentence about a Christmas scene (at most 150 characters), and sees the picture it becomes. From round 2, each team gets the latest picture of another team's chain, without the sentence behind it, and describes it. No team sees the same chain twice.
+3. Round 1: each team writes one sentence about a Christmas scene (at most 200 characters), and sees the picture it becomes. From round 2, each team gets the latest picture of another team's chain, without the sentence behind it, and describes it. No team sees the same chain twice.
 4. The host page shows each team's status. Press **Next round** when you are ready (the countdown is only a guide). A team that has not sent anything is skipped, and the chain carries on from the picture before ("Team X was too busy eating pepparkakor").
 5. The reveal, at the end of the afternoon: **Present chains** steps through each chain, from the first sentence to the last picture, then shows the two side by side. Arrow keys and Esc work.
 6. In the chain list you can hide a step from the reveal (if someone wrote something unsuitable), and tick one chain as **Most lost in translation**: it gets its own slide in the results ceremony, after the G.O.A.T.
@@ -130,7 +130,7 @@ The model changes the difficulty a lot. See [Tuning the difficulty](docs/for-gam
 | `GEMINI_IMAGE_MODEL` | The image model. Default: `gemini-3.1-flash-lite-image` ("Nano Banana 2 Lite"), the cheapest stable Gemini image model in December 2026. `gemini-nano-banana-2.1` costs the same and is newer. |
 | `WHISPER_ROUNDS` | The default number of whispers rounds. Default: 5. The host page can change it. |
 
-Every sentence is sent with a style prompt (in `src/images.js`) that asks for a flat Christmas-card illustration with **no text** in it, so teams cannot write "a sign that says…" and give the game away.
+Every sentence is sent with a short prompt (in `src/images.js`) that asks for **no text** in the picture, so teams cannot write "a sign that says…" and give the game away. It sets no style: the sentence decides the look, so "an oil painting of…" or "a blurry photo of…" works.
 
 ### Other settings
 

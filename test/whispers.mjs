@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { createMemoryKV } from '../src/store.js';
-import { STYLE_PROMPT } from '../src/images.js';
+import { PICTURE_PROMPT } from '../src/images.js';
 import { withPin, rememberPin } from './pins.mjs';
 
 const env = { MOCK: '1', ACCESS_CODE: 'jul2026', HOST_CODE: 'tomten', RATE_LIMIT_PER_MINUTE: '1000', STATE: createMemoryKV() };
@@ -136,7 +136,7 @@ await test('late teams watch from the side; a full sentence is required; one sen
   const first = (await host('award', { chain: null })).data.game.order[0];
   const name = TEAMS.find((t) => teamSlug(t) === first);
   assert.equal((await submit(name, '   ')).status, 400);
-  assert.equal((await submit(name, 'x'.repeat(151))).status, 400);
+  assert.equal((await submit(name, 'x'.repeat(201))).status, 400);
   assert.equal((await submit(name, 'A goat on a roof')).status, 200);
   assert.equal((await submit(name, 'Again')).data.code, 'already_sent');
 });
@@ -176,7 +176,7 @@ await test('Gemini: request shape, model setting, picture saved; a refusal lets 
     assert.equal(call.url, 'https://generativelanguage.googleapis.com/v1/models/gemini-test-image:generateContent');
     assert.equal(call.init.headers['x-goog-api-key'], 'g-key');
     const body = JSON.parse(call.init.body);
-    assert.equal(body.contents[0].parts[0].text, STYLE_PROMPT + 'A reindeer doing yoga');
+    assert.equal(body.contents[0].parts[0].text, PICTURE_PROMPT + 'A reindeer doing yoga');
     assert.deepEqual(body.generationConfig.responseModalities, ['TEXT', 'IMAGE']);
     assert.equal(body.generationConfig.imageConfig.aspectRatio, '1:1');
     assert.ok(!JSON.stringify((await state('Team A', e)).data).includes('g-key'));
