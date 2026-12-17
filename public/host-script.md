@@ -105,6 +105,7 @@ A while ago, you signed up and told us two things about yourself. Then we drew n
 
 - **Open your personal link**, the one you bookmarked. (You did bookmark it. Of course you did.) If you cannot find it, message me and I will send it again, quietly.
 - **You will see who you got**, and the two things they told us about themselves.
+- **Think of a gift for them.** Real or ridiculous, it is imaginary anyway, so go big. Type it in and it goes into the prompt. If nothing comes to mind, leave it empty and the AI will pick one.
 - **There is a prompt you can copy** into your own Claude. Paste it in, get a rhyme back, and paste the rhyme into the page.
 
 There is one house rule. If the rhyme is not good enough, you fix it by asking the AI, not by editing it yourself. Tell it to make it funnier, shorter, more Swedish, less rude. This is the skill from this morning: working with the AI to get what you want, instead of giving up and doing it yourself.

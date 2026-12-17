@@ -90,7 +90,7 @@ Without `GEMINI_API_KEY`, the "pictures" are cream cards showing the sentence, s
 
 1. About a week before, share `rhyme.jdj.ac.dev` on Slack (with `?code=<ACCESS_CODE>` on the end if you use an event code). Everyone signs up with their name and two sentences about themselves, and gets a personal link to bookmark. They can change their description until the draw.
 2. When everyone has signed up, press **Draw secret santas** on the host page (nobody gets themselves). You can draw again, or undo the draw to let a latecomer in. Then press **Lock the draw**. The host page lists everyone with a **Copy link** button for people who lost their link.
-3. On the day, press **Open writing**. Each person's page shows who they got, that person's two sentences, and a prompt to copy into their own Claude. They paste their rhyme and save it. The house rule: fix it by asking the AI, not by editing it yourself.
+3. On the day, press **Open writing**. Each person's page shows who they got, that person's two sentences, an optional field for the (imaginary) gift, and a prompt to copy into their own Claude. The gift goes into the prompt; left empty, the AI picks one. They paste their rhyme and save it. The house rule: fix it by asking the AI, not by editing it yourself.
 4. Press **Close writing**, then **Present rhymes**: one rhyme at a time in a random order, on a gift tag. The room guesses, then press **Reveal** (or R) to show who it was for and who wrote it.
 
 Privacy: a person's description is only shown to their secret santa and the host, never in the reveal. Delete the rhyme data after the event (Reset, "Julklappsrim").

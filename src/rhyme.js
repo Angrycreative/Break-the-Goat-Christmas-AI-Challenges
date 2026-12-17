@@ -47,9 +47,15 @@ export function derange(ids) {
 }
 
 // The prompt people can paste into their own Claude. Server-side, so its wording is in one place.
-function promptFor(about) {
+// With a gift, it holds GIFT_MARKER, which the page swaps for the gift the writer typed;
+// without one, the AI picks an imaginary gift itself.
+export const GIFT_MARKER = '{gift}';
+function promptFor(about, gift) {
+  const present = gift
+    ? `The present is: ${gift}. `
+    : 'The present is an imaginary, perfect gift for them: you choose it. ';
   return 'Write a julklappsrim: a short, funny Swedish-style Christmas gift rhyme in English, 4 to 6 lines with rhyming couplets. ' +
-    'It goes on a present for my colleague. The present is an imaginary, perfect gift for them. ' +
+    'It goes on a present for my colleague. ' + present +
     'Hint at what the gift is without saying it directly, and tease them gently. ' +
     `Here is what they told us about themselves: "${about}". Do not use their name.`;
 }
@@ -79,7 +85,7 @@ export async function rhymeMe(body, env, json) {
     const receiverPid = game.assignments[me.pid];
     const people = await store.list('rhyme:person:');
     const r = people.find((p) => p.pid === receiverPid);
-    if (r) receiver = { name: r.name, about: r.about, prompt: promptFor(r.about) };
+    if (r) receiver = { name: r.name, about: r.about, prompt: promptFor(r.about), giftPrompt: promptFor(r.about, GIFT_MARKER) };
   }
   return json({
     me: { name: me.name, about: me.about, rhyme: me.rhyme },

@@ -105,6 +105,11 @@ await test('privacy: a description is only shown to the secret santa and the hos
   assert.equal(r.name, 'Björn');
   assert.match(r.prompt, /marathons/);
   assert.ok(!r.prompt.includes('Björn'));
+  // Without a gift the AI picks one; the gift version has a marker the page fills in.
+  assert.match(r.prompt, /you choose it/);
+  assert.ok(!r.prompt.includes('{gift}'));
+  assert.ok(r.giftPrompt.includes('The present is: {gift}.'));
+  assert.match(r.giftPrompt, /marathons/);
   // There is no player endpoint that lists people.
   assert.equal((await request('rhyme/list', {})).status, 404);
   assert.equal((await request('host/state', {})).status, 401);

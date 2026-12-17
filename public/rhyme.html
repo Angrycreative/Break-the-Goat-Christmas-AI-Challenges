@@ -168,7 +168,14 @@
       <p class="muted">What they told us about themselves:</p>
       <p class="about" id="receiverAbout"></p>
 
-      <h2 style="margin-top: 6px">1. Ask your AI</h2>
+      <h2 style="margin-top: 6px">1. Think of a gift</h2>
+      <div class="field">
+        <label for="giftText">What are you giving them? <span class="muted">(optional)</span></label>
+        <input type="text" id="giftText" maxlength="150" autocomplete="off" aria-describedby="giftHelp" placeholder="For example: a self-watering plant, because they forget every plant in the office">
+        <p class="muted" id="giftHelp">Real or ridiculous, it is imaginary anyway. Leave it empty and the AI picks one.</p>
+      </div>
+
+      <h2 style="margin-top: 6px">2. Ask your AI</h2>
       <p>Copy this prompt into your own Claude (or another AI) and ask for a rhyme. Not happy? Ask it to try again.</p>
       <label for="promptText" class="sr">Prompt to copy</label>
       <textarea class="prompt" id="promptText" readonly></textarea>
@@ -177,7 +184,7 @@
         <p class="ok" id="copyStatus" role="status"></p>
       </div>
 
-      <h2 style="margin-top: 6px">2. Paste your rhyme</h2>
+      <h2 style="margin-top: 6px">3. Paste your rhyme</h2>
       <p class="rule">House rule: fix it by asking the AI, not by editing it yourself. Bad rhymes are part of the fun.</p>
       <form id="rhymeForm" novalidate>
         <div class="field">
@@ -312,8 +319,9 @@
       $('aboutShown').hidden = true;
       $('receiverName').textContent = d.receiver.name;
       $('receiverAbout').textContent = d.receiver.about;
-      $('promptText').value = d.receiver.prompt;
       const firstTime = !before || before.writing !== 'open';
+      if (firstTime) $('giftText').value = store.get('gift', '');
+      showPrompt();
       if (firstTime) {
         $('linkBox').open = false; // keep the token off screen during the event
         $('rhymeText').value = d.me.rhyme || '';
@@ -356,6 +364,15 @@
 
   $('copyLink').addEventListener('click', () => copy(personalLink(), $('linkStatus'), 'Link copied.'));
   $('copyPrompt').addEventListener('click', () => copy($('promptText').value, $('copyStatus'), 'Copied. Paste it into your AI.'));
+
+  // The gift stays in this browser only: it just goes into the prompt.
+  function showPrompt() {
+    const r = state.me && state.me.receiver;
+    if (!r) return;
+    const gift = $('giftText').value.trim().replace(/[.\s]+$/, '');
+    $('promptText').value = gift && r.giftPrompt ? r.giftPrompt.split('{gift}').join(gift) : r.prompt;
+  }
+  $('giftText').addEventListener('input', () => { store.set('gift', $('giftText').value); showPrompt(); $('copyStatus').textContent = ''; });
 
   function countRhyme() { $('rhymeCounter').textContent = $('rhymeText').value.length + ' / 600'; }
   $('rhymeText').addEventListener('input', () => { countRhyme(); $('rhymeStatus').textContent = ''; });
